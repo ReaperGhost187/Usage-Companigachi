@@ -1,0 +1,73 @@
+name: Rebuild missing Intel Mac archive
+
+"on":
+  workflow_dispatch:
+    inputs:
+      draft_id:
+        description: "Numeric ID of the existing private desktop test draft"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  intel:
+    if: github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 12
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      DRAFT: ${{ inputs.draft_id }}
+    steps:
+      - name: Verify the private draft and select its original source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$DRAFT" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" = private
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" --jq 'select(.draft and (.tag_name | startswith("desktop-test-"))) | .target_commitish')
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" --jq '.status' | grep -Ex 'ahead|identical'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+          architecture: x64
+      - name: Test and package the Intel app under Rosetta
+        run: |
+          set -euo pipefail
+          arch -x86_64 "$(command -v python)" -c 'import platform;assert platform.machine()=="x86_64"'
+          arch -x86_64 "$(command -v python)" -m pip install --only-binary=:all: -r requirements-companion.txt
+          arch -x86_64 "$(command -v python)" -B -m unittest discover -s hub -p 'test_companion*.py'
+          arch -x86_64 "$(command -v python)" -B tools/build_companion.py --smoke-test
+          test "$(lipo -archs 'dist/Usage Pulse.app/Contents/MacOS/Usage Pulse')" = x86_64
+      - name: Add only a missing Intel build to its original draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ steps.source.outputs.sha }}
+          FILE: Usage-Pulse-macos-x64.zip
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" = private
+          meta=$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT")
+          test "$(jq -r 'select(.draft == true) | .target_commitish' <<< "$meta")" = "$SOURCE"
+          if jq -e --arg file "$FILE" 'any(.assets[]; .name==$file and .state=="uploaded")' <<< "$meta"; then
+            echo "The native build is already available."
+            exit 0
+          fi
+          digest=$(shasum -a 256 "dist/$FILE" | cut -d ' ' -f 1)
+          uploaded=$(curl --fail --silent --show-error --max-time 150 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+            --data-binary "@dist/$FILE" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT/assets?name=$FILE" \
+            | python -c 'import sys,json; print(json.load(sys.stdin)["digest"])')
+          test "$uploaded" = "sha256:$digest"
+          echo "$FILE verified ($digest)" >> "$GITHUB_STEP_SUMMARY"
