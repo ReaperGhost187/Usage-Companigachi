@@ -1,0 +1,12 @@
+[Unit]
+Description=Check active Grok Bot project work
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/usage-pulse/hub
+ExecStart=/usr/bin/python3 -B %h/usage-pulse/hub/grok_projects.py
+Nice=15
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=9s

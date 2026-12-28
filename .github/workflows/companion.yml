@@ -1,0 +1,51 @@
+name: Build desktop companion
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event.repository.private == true
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            architecture: x64
+            target: windows-x64
+          - runner: macos-15-intel
+            architecture: x64
+            target: macos-x64
+          - runner: macos-15
+            architecture: arm64
+            target: macos-arm64
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          architecture: ${{ matrix.architecture }}
+      - name: Install build dependencies
+        run: "python -m pip install --only-binary=:all: -r requirements-companion.txt"
+      - name: Test with simulated clients and USB devices
+        run: python -B -m unittest discover -s hub -p 'test_companion*.py'
+      - name: Build and check the packaged app
+        run: python -B tools/build_companion.py --smoke-test
+      - name: Retain private test archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/Usage-Pulse-${{ matrix.target }}.zip
+          archive: false
+          retention-days: 3
+          if-no-files-found: error

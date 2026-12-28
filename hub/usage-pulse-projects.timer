@@ -1,0 +1,10 @@
+[Unit]
+Description=Observe Grok Bot project activity every ten seconds
+
+[Timer]
+OnActiveSec=5s
+OnUnitActiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

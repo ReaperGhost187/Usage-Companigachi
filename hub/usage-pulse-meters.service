@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh Claude Code and Codex usage from the server
+After=usage-pulse.service
+Wants=usage-pulse.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/usage-pulse/hub
+ExecStart=/usr/bin/python3 -B %h/usage-pulse/hub/server_meters.py
+TimeoutStartSec=180s
+NoNewPrivileges=yes
+UMask=0077

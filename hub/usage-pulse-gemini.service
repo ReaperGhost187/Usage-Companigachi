@@ -1,0 +1,13 @@
+[Unit]
+Description=Usage Pulse Antigravity meter for Gemini
+After=usage-pulse.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/usage-pulse/hub
+ExecStart=/usr/bin/python3 -B %h/usage-pulse/hub/antigravity_meter.py
+UMask=0077
+TimeoutStartSec=85s
+NoNewPrivileges=true
+StandardInput=null
+Environment=BROWSER=/bin/false

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Moffy's Antigravity quota every five minutes
+
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=5min
+AccuracySec=10s
+Unit=usage-pulse-gemini.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,5 @@
+# Use a dedicated 64-bit CPython 3.13 environment on Windows or macOS.
+# Install with python -m pip install --only-binary=:all: -r requirements-companion.txt
+PySide6-Essentials==6.11.3
+pyserial==3.5
+PyInstaller==6.22.3
