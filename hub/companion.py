@@ -58,10 +58,11 @@ QToolTip {color:#ffffff;background-color:#1d2938;}
 """
 
 
-def mark():
-    pix = QPixmap(80, 80)
+def mark(size=80):
+    pix = QPixmap(size, size)
     pix.fill(Qt.transparent)
     p = QPainter(pix)
+    p.scale(size / 80, size / 80)
     p.setRenderHint(QPainter.Antialiasing)
     p.setPen(Qt.NoPen)
     p.setBrush(QColor("#0b121e"))

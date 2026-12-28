@@ -67,4 +67,4 @@ python -B hub/companion.py --smoke-test
 python -B tools/build_companion.py --smoke-test
 ```
 
-The last command builds a desktop bundle for the host processor, launches it offscreen with accounts and USB disabled, and verifies the archive in `dist/`. The manual **Build desktop companion** workflow tests the three targets in the private repository. It saves temporary artifacts without publishing a release. Hardware, real sign-in prompts, background startup and sleep/reconnect still need a manual pass on each target. See [third-party notices](../notices/THIRD-PARTY.md).
+The last command builds a desktop bundle for the host processor, launches it offscreen with accounts and USB disabled, and verifies the archive in `dist/`. The manual **Build desktop companion** workflow tests the three targets on the private repository's main branch. It creates an unpublished draft in **Releases**, attaches each successful ZIP and verifies its SHA-256 digest. It never publishes the draft. Hardware, real sign-in prompts, background startup and sleep/reconnect still need a manual pass on each target. See [third-party notices](../notices/THIRD-PARTY.md).

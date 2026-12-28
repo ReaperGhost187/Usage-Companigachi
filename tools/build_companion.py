@@ -50,8 +50,21 @@ def licenses():
             break
 
 
+def app_icon():
+    """Generate the shell icon from the same drawing used in the system tray."""
+    sys.path.insert(0, str(ROOT / "hub"))
+    from companion import QApplication, mark
+    app = QApplication.instance() or QApplication(["icon", "-platform", "offscreen"])
+    icon = BUILD / ("pulse.icns" if sys.platform == "darwin" else "pulse.ico")
+    size = 512 if sys.platform == "darwin" else 256
+    if not mark(size).pixmap(size, size).save(str(icon)):
+        raise SystemExit("Could not generate app icon.")
+    return icon
+
+
 def freeze():
     cmd = [sys.executable, "-m", "PyInstaller", "--name", NAME, "--onedir",
+           "--icon", str(app_icon()),
            "--windowed", "--noupx", "--noconfirm", "--clean", "--specpath", str(BUILD),
            "--workpath", str(BUILD / "work"), "--distpath", str(DIST)]
     # companion_feeds.py resolves its PowerShell helper alongside __file__.

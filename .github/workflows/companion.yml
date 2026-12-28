@@ -7,8 +7,35 @@ permissions:
   contents: read
 
 jobs:
+  draft:
+    if: github.event.repository.private == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.prepare.outputs.id }}
+    steps:
+      - name: Create a private unpublished test draft
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" = private
+          id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="desktop-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            -f target_commitish="$GITHUB_SHA" -F draft=true -F prerelease=true \
+            -f name="Usage Pulse Companion · private test build $GITHUB_RUN_NUMBER" \
+            -f body="Unsigned development builds for Windows x64, Intel Macs (macos-x64) and Apple silicon Macs (macos-arm64). Extract the entire archive. See [setup](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/COMPANION.md) and [parts](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/PARTS.md). Keep this draft private. Verify live sign-in and USB operation before relying on it." \
+            --jq 'select(.draft == true) | .id')
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   package:
-    if: github.event.repository.private == true
+    needs: draft
+    permissions:
+      contents: write
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -42,10 +69,22 @@ jobs:
         run: python -B -m unittest discover -s hub -p 'test_companion*.py'
       - name: Build and check the packaged app
         run: python -B tools/build_companion.py --smoke-test
-      - name: Retain private test archive
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: dist/Usage-Pulse-${{ matrix.target }}.zip
-          archive: false
-          retention-days: 3
-          if-no-files-found: error
+      - name: Attach the verified ZIP to the unpublished draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ needs.draft.outputs.id }}
+          FILE: Usage-Pulse-${{ matrix.target }}.zip
+        run: |
+          set -euo pipefail
+          [[ "$DRAFT" =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" = private
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" --jq 'select(.draft == true) | .target_commitish')" = "$GITHUB_SHA"
+          digest=$(python -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "dist/$FILE")
+          uploaded=$(curl --fail --silent --show-error --max-time 150 \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+            --data-binary "@dist/$FILE" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT/assets?name=$FILE" \
+            | python -c 'import sys,json; print(json.load(sys.stdin)["digest"])')
+          test "$uploaded" = "sha256:$digest"
+          echo "$FILE verified ($digest)" >> "$GITHUB_STEP_SUMMARY"
