@@ -141,15 +141,22 @@ def audit_embedded(exe):
     homes = re.compile(r"(?i)(?:[a-z]:[\\/]users[\\/]|/(?:Users|home)/)([^/\\\s'\"]+)")
     allowed = {"runner", "runneradmin"}
 
-    def private_path(value):
+    # CPython's official macOS universal2 builds retain a vendor build prefix
+    # in this one module. Do not allow arbitrary paths for that account name,
+    # nor any exemption for our own build host.
+    vendor = re.compile(r"/Users/nad/build_macos_installer-v3\.13\.\d+/installer/variant/binaries/")
+
+    def private_path(value, module):
         if isinstance(value, str):
+            if module == "_sysconfigdata__darwin_darwin":
+                value = vendor.sub("/opt/cpython-vendor/", value)
             return any(m.group(1).lower() not in allowed for m in homes.finditer(value))
         if isinstance(value, CodeType):
-            return private_path(value.co_filename) or private_path(value.co_consts)
+            return private_path(value.co_filename, module) or private_path(value.co_consts, module)
         if isinstance(value, (tuple, list, set, frozenset)):
-            return any(map(private_path, value))
+            return any(private_path(item, module) for item in value)
         if isinstance(value, dict):
-            return private_path(tuple(value.items()))
+            return private_path(tuple(value.items()), module)
         return False
 
     outer = CArchiveReader(str(exe))
@@ -160,7 +167,7 @@ def audit_embedded(exe):
     for name in archives:
         pyz = outer.open_embedded_archive(name)
         for module in pyz.toc:
-            if private_path(pyz.extract(module)):
+            if private_path(pyz.extract(module), module):
                 failures.append(module)
     if failures:
         raise SystemExit("Embedded non-CI home paths detected in: " + ", ".join(sorted(set(failures))))
