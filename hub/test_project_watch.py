@@ -1,5 +1,6 @@
 """End-to-end local fixtures. These tests never open a real profile or SSH session."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -11,7 +12,10 @@ import activity
 
 class WatchTests(unittest.TestCase):
     def setUp(self):
-        tmp=tempfile.TemporaryDirectory(dir=Path(__file__).parent)
+        # Hosted runners and downloaded QA checkouts commonly sit below
+        # "work" or "Downloads", which the observer intentionally excludes.
+        # Keep fixture projects below a normal home path on POSIX.
+        tmp=tempfile.TemporaryDirectory(dir=Path.home() if os.name != "nt" else Path(__file__).parent)
         self.addCleanup(tmp.cleanup)
         self.home=Path(tmp.name).resolve()
         (self.home / ".git").mkdir()  # Stop the fixture inheriting the enclosing repository.
