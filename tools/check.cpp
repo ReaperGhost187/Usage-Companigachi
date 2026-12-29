@@ -247,7 +247,7 @@ static void checkProjects(){
   openFive(a,0,0);openFive(b,0,0);
   draw(a,s,1500);std::copy(pixels,pixels+480*480,reference);
   draw(b,s,1500);assert(std::equal(pixels,pixels+480*480,reference));
-  s.activity[4]={1,1,"Usage Pulse","Usage Pulse","shipped",1};
+  s.activity[4]={1,1,"Usage Companigachi","Usage Companigachi","shipped",1};
   draw(b,s,1500);assert(std::equal(pixels,pixels+480*480,reference));
   // Gemini owns the fifth slot. Another visible pet gets the empty-project
   // scene, never Gemini's project name or release.

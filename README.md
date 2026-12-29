@@ -1,6 +1,6 @@
-# Usage Pulse
+# Usage Companigachi
 
-An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
+Formerly Usage Pulse. An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
 
 <p align="center">
   <img src="docs/overview.png" width="31%" alt="Five usage dials in demo mode">
@@ -8,7 +8,7 @@ An animated, round desktop display that shows how much of your AI subscriptions 
   <img src="docs/projects.png" width="31%" alt="Original pet project scene">
 </p>
 
-**Private community beta candidate.** See the [release gates](docs/RELEASE-CHECKLIST.md). The screenshots show the original pets with simulated usage. Their redistribution rights remain under review. Windows and macOS packages have passed automated build QA; production downloads remain unpublished.
+**Community beta candidate.** Existing service names and paths retain “Usage Pulse” for compatibility. See the [release gates](docs/RELEASE-CHECKLIST.md). The screenshots show the original pets with simulated usage. Their redistribution rights remain under review. Windows and macOS packages have passed automated build QA; production downloads remain unpublished.
 
 ## What you need
 
@@ -55,7 +55,7 @@ The number and clockwise ring show the percentage **used**. The overview uses wh
 
 The two Clawds follow separate accounts. Dot follows GPT. Grok Bot looks straight ahead between side glances. Moffy's upper fur stays blue while the lower colors cycle every 12 seconds. The red warning ring works independently of that color cycle.
 
-Tap **Usage Pulse** to see the companion. It follows the visible Claude account with higher usage when both readings are fresh. If both Claude accounts are hidden, it follows the first visible pet. Tap again to return.
+Tap **Usage Companigachi** to see the companion. It follows the visible Claude account with higher usage when both readings are fresh. If both Claude accounts are hidden, it follows the first visible pet. Tap again to return.
 
 **No data** means a visible account lacks a reading. **Stale** means a past reading is over 30 minutes old, a reset is due or the display has lost sync for over three minutes. A muted ring marks a last known value. A live connection to the hub can coexist with one stale account.
 

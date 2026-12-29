@@ -85,7 +85,7 @@ int main(int argc, char** argv){
   if(argc>1&&!strcmp(argv[1],"--projects")){
     // Distinct demo slots, including a commit newer than the work event.
     data.activity[0]={86100,86100,"Gateway Pulse","Gateway Pulse","shipped",1};
-    data.activity[2]={86100,86300,"Usage Pulse","Usage Pulse Hub","coding",1};
+    data.activity[2]={86100,86300,"Usage Companigachi","Companigachi Hub","coding",1};
     data.activity[3]={85560,0,"Mesh Monitor","","research",0};
     // Claude 2 has no events. Never borrow another pet's project.
     for(int frame=0;frame<280;frame++){

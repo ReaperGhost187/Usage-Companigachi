@@ -1,7 +1,7 @@
 ; Unsigned private QA installer. Sign the app and installer before release.
 [Setup]
 AppId={{2A663DF5-A427-4BD5-8880-56F258B6B53C}
-AppName=Usage Pulse Companion
+AppName=Usage Companigachi Companion
 AppVersion=0.1.0
 DefaultDirName={localappdata}\Programs\Usage Pulse
 DefaultGroupName=Usage Pulse
@@ -26,7 +26,7 @@ Source: "..\dist\Usage Pulse\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 Name: "{autoprograms}\Usage Pulse"; Filename: "{app}\Usage Pulse.exe"
 
 [Run]
-Filename: "{app}\Usage Pulse.exe"; Description: "Open Usage Pulse Companion"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{app}\Usage Pulse.exe"; Description: "Open Usage Companigachi Companion"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

@@ -18,7 +18,7 @@ from companion_feeds import find_cli
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _RUN_VALUE = "Usage Pulse Companion"
 _LABEL = "app.usagepulse.companion"
-_CONFLICT = "A different login entry already uses the Usage Pulse name."
+_CONFLICT = "A different login entry already uses the companion startup name."
 
 
 def _login_env(slot, client, exe):

@@ -1,4 +1,4 @@
-"""Usage Pulse desktop companion. Run with --smoke-test for a clean, offline UI check."""
+"""Usage Companigachi desktop companion. Run with --smoke-test for a clean, offline UI check."""
 import os
 from pathlib import Path
 from queue import Empty, SimpleQueue
@@ -98,7 +98,7 @@ class Window(QWidget):
     def __init__(self, offline=False):
         super().__init__()
         self.offline = offline
-        self.setWindowTitle("Usage Pulse")
+        self.setWindowTitle("Usage Companigachi")
         self.setWindowIcon(mark())
         self.setMinimumWidth(735)
         self.setStyleSheet(STYLE)
@@ -116,7 +116,7 @@ class Window(QWidget):
         glyph = QLabel()
         glyph.setPixmap(self.windowIcon().pixmap(46, 46))
         top.addWidget(glyph)
-        top.addWidget(label("Usage Pulse", "title"))
+        top.addWidget(label("Usage Companigachi", "title"))
         top.addStretch()
         self.pause = button("Pause", self.toggle_pause)
         self.refresh = button("Check now", self.check, True)
@@ -193,9 +193,9 @@ class Window(QWidget):
         container.addLayout(bottom)
         if not offline and QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(self.windowIcon(), self)
-            self.tray.setToolTip("Usage Pulse")
+            self.tray.setToolTip("Usage Companigachi")
             menu = QMenu(self)
-            menu.addAction("Open Usage Pulse", self.reopen)
+            menu.addAction("Open Usage Companigachi", self.reopen)
             menu.addAction("Check now", self.check)
             self.tray_pause = menu.addAction("Pause", self.toggle_pause)
             menu.addSeparator()
@@ -265,7 +265,7 @@ class Window(QWidget):
         self.pause.setText("Resume" if m.choices.paused else "Pause")
         if self.tray:
             self.tray_pause.setText(self.pause.text())
-            self.tray.setToolTip("Usage Pulse · " + ("Paused" if m.choices.paused else
+            self.tray.setToolTip("Usage Companigachi · " + ("Paused" if m.choices.paused else
                                  f"{len(m.records)} of {len(m.choices.slots)} readings"))
         self.verify.setEnabled(bool(m.choices.serial) and not self.usb_busy and not self.exiting)
         self.refresh.setEnabled(bool(m.choices.slots) and not self.busy and not self.exiting and not m.choices.paused)
@@ -438,7 +438,7 @@ class Window(QWidget):
 
 def main():
     app = QApplication([sys.argv[0]])
-    app.setApplicationName("Usage Pulse")
+    app.setApplicationName("Usage Companigachi")
     app.setQuitOnLastWindowClosed(False)
     app.setStyle("Fusion")
     if "--smoke-test" in sys.argv:
@@ -459,7 +459,7 @@ def main():
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
         if "--background" not in sys.argv:
-            QMessageBox.information(None, "Usage Pulse", "Already running. Open Usage Pulse from the tray or menu bar.")
+            QMessageBox.information(None, "Usage Companigachi", "Already running. Open Usage Companigachi from the tray or menu bar.")
         return 0
     window = Window()
     if "--background" not in sys.argv or not window.tray:

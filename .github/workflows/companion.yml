@@ -26,7 +26,7 @@ jobs:
           id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
             -f tag_name="desktop-test-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             -f target_commitish="$GITHUB_SHA" -F draft=true -F prerelease=true \
-            -f name="Usage Pulse Companion · private test build $GITHUB_RUN_NUMBER" \
+            -f name="Usage Companigachi Companion · private test build $GITHUB_RUN_NUMBER" \
             -f body="Unsigned development builds for Windows x64, Intel Macs (macos-x64) and Apple silicon Macs (macos-arm64). Extract the entire archive. See [setup](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/COMPANION.md) and [parts](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/PARTS.md). Keep this draft private. Verify live sign-in and USB operation before relying on it." \
             --jq 'select(.draft == true) | .id')
           [[ "$id" =~ ^[0-9]+$ ]]

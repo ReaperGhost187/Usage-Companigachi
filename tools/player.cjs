@@ -25,7 +25,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
-<title>Usage Pulse | Motion preview</title>
+<title>Usage Companigachi | Motion preview</title>
 <style>
 *{box-sizing:border-box}
 :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f6fb;background:#090a0d;--ink:#9da7b6;--edge:#292c34;--cool:#79dfcd;--accent:#d4dce8}
@@ -103,7 +103,7 @@ nav button[aria-pressed=true]{color:var(--accent);background:#282e39;box-shadow:
 <body>
 <main>
   <header>
-    <h1><svg viewBox="0 0 28 22" aria-hidden="true"><path stroke-width="2.5" d="M1.5 12h5l4-9 5.2 16 4.5-11 2 4h4.3"/></svg>Usage Pulse</h1>
+    <h1><svg viewBox="0 0 28 22" aria-hidden="true"><path stroke-width="2.5" d="M1.5 12h5l4-9 5.2 16 4.5-11 2 4h4.3"/></svg>Usage Companigachi</h1>
     <span class="sample">Sample usage</span>
   </header>
   <div class="puck">

@@ -1,6 +1,6 @@
-# Usage Pulse Companion
+# Usage Companigachi Companion
 
-The companion checks selected accounts and sends their usage to the round display through its USB cable. Start with **Accounts only** to check your accounts before connecting a board. It runs locally without an SSH server, open network port, router changes or a Wi-Fi password.
+Formerly Usage Pulse. Existing installation paths, app filenames and startup identifiers retain the old name for compatibility. The companion checks selected accounts and sends their usage to the round display through its USB cable. Start with **Accounts only** to check your accounts before connecting a board. It runs locally without an SSH server, open network port, router changes or a Wi-Fi password.
 
 ![Windows setup panel in the unpaired state](desktop.png)
 
@@ -9,7 +9,7 @@ The companion checks selected accounts and sends their usage to the round displa
 1. Use a private test build or [build from source](#build-from-source). On Windows extract the **entire folder**, keep it together and open **Usage Pulse.exe**. On macOS use the build for your processor, move **Usage Pulse.app** to Applications and launch it there. These development builds have no publisher signature or Apple notarization. If your system declines to run one, use the source path below.
 2. Select only the accounts you want to check. The helper begins checking them with the clients installed on that computer. Each row shows a reading or an instruction. A first check can take a minute.
 3. If you need to connect a client, click **Set up** beside that account and review the prompt. Complete sign-in in the provider’s own terminal or browser. Return here and click **Check now**. The companion has no password field. It never asks for session cookies or API keys.
-4. Plug in an [unconfigured Usage Pulse display](PARTS.md) via **USB TO UART**. Click **Rescan** and choose the port matching the board. Selecting the port enables sending. **Test USB** checks the reply. The helper cannot replace settings on an existing Wi-Fi hub display.
+4. Plug in an [unconfigured Usage Companigachi display](PARTS.md) via **USB TO UART**. Click **Rescan** and choose the port matching the board. Selecting the port enables sending. **Test USB** checks the reply. The helper cannot replace settings on an existing Wi-Fi hub display.
 5. On the board, use **Settings → Accounts** to hide pets you do not use. The companion controls what gets read, while the board controls what appears. The two choices are independent.
 6. Click **Run in background**. Open the icon in the Windows notification area or Mac menu bar to pause, check or quit. If the tray is unavailable the window minimizes. To start quietly at future logins, first put the app in a permanent location, then enable **Start in background at sign-in**.
 

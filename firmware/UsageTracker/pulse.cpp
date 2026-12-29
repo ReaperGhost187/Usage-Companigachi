@@ -802,9 +802,9 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
     }else{
       if(n==5){
         text(240,213,"USAGE",ink,rest,FONT_MED,3);
-        text(240,234,"PULSE",ink,rest,FONT_MED,3);
+        text(240,234,"COMPANIGACHI",ink,rest,FONT_SMALL,1);
       }else{
-        text(240,32,"USAGE PULSE",ink,rest,FONT_MED,3);
+        text(240,32,"USAGE COMPANIGACHI",ink,rest,FONT_SMALL,1);
         if(n!=3)text(240,53,"PERCENT USED",quiet,rest,FONT_SMALL,2);
       }
       for(int k=0;k<n;k++){

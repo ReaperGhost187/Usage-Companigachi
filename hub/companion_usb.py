@@ -1,4 +1,4 @@
-"""Usage Pulse USB companion. No radio, account login or provisioning commands."""
+"""Usage Companigachi USB companion. No radio, account login or provisioning commands."""
 from collections import Counter
 import json
 import re
@@ -14,7 +14,7 @@ _MISSING = "Install USB support with python -m pip install pyserial."
 _UNAVAILABLE = "Could not list USB devices. Check the USB driver and retry."
 _UNPLUGGED = "Reconnect the selected display with a USB data cable and rescan."
 _BUSY = "Close other serial monitors and reconnect the display."
-_FIRMWARE = "Check the board and install the five-account Usage Pulse firmware."
+_FIRMWARE = "Check the board and install the five-account Usage Companigachi firmware."
 _WIFI = "This display uses a Wi-Fi hub. Select an unconfigured display."
 _REJECTED = "No snapshot confirmation. Reconnect and try again."
 _BAD_DATA = "Invalid usage data. Check the selected sources and retry."
