@@ -75,7 +75,8 @@ def login_status(slot):
         if p.returncode:
             return "signed-out"
         if slot == "gpt":
-            return "ok" if b"chatgpt" in (p.stdout + p.stderr).lower() else "wrong-account"
+            lines = {line.strip().lower() for line in (p.stdout + b"\n" + p.stderr).splitlines()}
+            return "ok" if lines.intersection({b"logged in using chatgpt", b"logged in with chatgpt"}) else "wrong-account"
         info = json.loads(p.stdout)
         if info.get("loggedIn") is not True or info.get("authMethod") != "claude.ai":
             return "signed-out"

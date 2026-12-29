@@ -90,6 +90,8 @@ class LinuxMeters(unittest.TestCase):
         self.assertEqual(m._observe('claude1'), ('signed-out', None))
         self.cli.return_value = subprocess.CompletedProcess([],0,b'Logged in using API key',b'')
         self.assertEqual(m._observe('gpt'), ('wrong-account', None))
+        self.cli.return_value = subprocess.CompletedProcess([],0,b'Not logged in using ChatGPT',b'')
+        self.assertEqual(m._observe('gpt'), ('wrong-account', None))
         self.terminal.assert_not_called()
         self.codex.assert_not_called()
         self.hub.assert_not_called()

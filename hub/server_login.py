@@ -1,11 +1,14 @@
 """Manual terminal setup on usage-pulse-hub. Never run this from a timer."""
 import argparse
 from contextlib import contextmanager
+import json
+import hashlib
 import os
 from pathlib import Path
 import subprocess
 import sys
 import time
+import tempfile
 
 import server_meters as meters
 
@@ -58,6 +61,45 @@ def interactive(slot, *args):
     env.pop("BROWSER", None)
     env.pop("CI", None)
     return subprocess.run([str(exe), *args], cwd=cwd, env=env).returncode
+
+
+def enroll_claude():
+    """Explicit first-run enrollment; never print or store raw account identities."""
+    pins = meters.CONFIG / "account-pins.json"
+    directory(meters.CONFIG, private=True)
+    if pins.exists() or pins.is_symlink():
+        raise SetupError("Account pins already exist; enrollment will not replace them.")
+    identities = {}
+    with setup_lock():
+        for slot in ("claude1", "claude2"):
+            exe, cwd, env = meters.client(slot)
+            directory(meters.CONFIG / "profiles" / slot, private=True)
+            directory(cwd, private=True, empty=True)
+            print(f"Sign in to {TITLES[slot]} in the official client.", flush=True)
+            interactive(slot, "auth", "login", "--claudeai")
+            result = subprocess.run([str(exe), "auth", "status", "--json"],
+                                    cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                    capture_output=True, timeout=8)
+            try:
+                data = json.loads(result.stdout)
+                email = data.get("email")
+                if result.returncode or data.get("loggedIn") is not True or data.get("authMethod") != "claude.ai" or not isinstance(email, str) or not email.strip():
+                    raise ValueError("not a subscription login")
+                identities[slot] = {"email": hashlib.sha256(email.strip().casefold().encode("utf-8")).hexdigest()}
+            except (ValueError, TypeError, AttributeError):
+                raise SetupError("Claude subscription sign-in was not confirmed.")
+        if identities["claude1"] == identities["claude2"]:
+            raise SetupError("The two profiles use the same account. No pins were saved.")
+        fd, name = tempfile.mkstemp(dir=meters.CONFIG, prefix=".enroll-")
+        try:
+            with os.fdopen(fd, "w", encoding="ascii") as stream:
+                json.dump(identities, stream)
+            # Link atomically without replacing an existing registration.
+            os.link(name, pins)
+        finally:
+            Path(name).unlink(missing_ok=True)
+    print("Two distinct subscription profiles enrolled. Run normal setup next.")
+    return 0
 
 
 def login(slot, browser):
@@ -134,10 +176,17 @@ def run(browser=False):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser", action="store_true",
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--enroll-claude", action="store_true", help="First-run enrollment of two Claude profiles")
+    group.add_argument("--browser", action="store_true",
                         help="Use the PC shortcut's SSH tunnel for Codex browser sign-in.")
     try:
-        sys.exit(run(parser.parse_args().browser))
+        args = parser.parse_args()
+        if args.enroll_claude:
+            if not sys.stdin.isatty() or not sys.stdout.isatty():
+                raise SetupError("Start enrollment in an interactive terminal.")
+            sys.exit(enroll_claude())
+        sys.exit(run(args.browser))
     except SetupError as error:
         print(error)
     except (KeyboardInterrupt, EOFError):

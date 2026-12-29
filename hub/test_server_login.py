@@ -2,11 +2,13 @@
 from contextlib import nullcontext, redirect_stdout
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
@@ -38,6 +40,34 @@ class WizardTests(unittest.TestCase):
             with self.assertRaises(self.w.SetupError):
                 self.w.run()
         self.runcli.assert_not_called()
+
+    @unittest.skipUnless(os.name=="posix", "Linux enrollment hard-link test")
+    def test_first_run_enrollment_distinct_and_non_overwriting(self):
+        with tempfile.TemporaryDirectory(dir=HERE) as folder:
+            self.meters.CONFIG = Path(folder)
+            def response(email):
+                return SimpleNamespace(returncode=0, stdout=json.dumps(
+                    {"loggedIn":True,"authMethod":"claude.ai","email":email}).encode())
+            self.runcli.side_effect = [SimpleNamespace(returncode=0), response("one@test.invalid"),
+                                       SimpleNamespace(returncode=0), response("two@test.invalid")]
+            self.assertEqual(self.w.enroll_claude(),0)
+            path=Path(folder)/"account-pins.json"
+            contents=path.read_text()
+            self.assertNotIn("@",contents)
+            self.assertNotEqual(json.loads(contents)["claude1"],json.loads(contents)["claude2"])
+            with self.assertRaises(self.w.SetupError):
+                self.w.enroll_claude()
+            self.assertEqual(path.read_text(),contents)
+
+    def test_first_run_duplicate_rejected(self):
+        with tempfile.TemporaryDirectory(dir=HERE) as folder:
+            self.meters.CONFIG = Path(folder)
+            response=SimpleNamespace(returncode=0,stdout=b'{"loggedIn":true,"authMethod":"claude.ai","email":"same@test.invalid"}')
+            self.runcli.side_effect = [SimpleNamespace(returncode=0), response,
+                                       SimpleNamespace(returncode=0), response]
+            with self.assertRaises(self.w.SetupError):
+                self.w.enroll_claude()
+            self.assertFalse((Path(folder)/"account-pins.json").exists())
 
     def test_correct_login_skips_profiles_but_requires_proof(self):
         self.meters.latest.return_value=True

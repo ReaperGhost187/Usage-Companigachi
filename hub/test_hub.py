@@ -6,11 +6,18 @@ from unittest.mock import patch
 from pathlib import Path
 import time
 import ingest
+import ipaddress
+from install_hub import private_lan
 from hub import Store, normalize
 from codex_collector import extract
 from claude_statusline import parse_status
 
 class Tests(unittest.TestCase):
+    def test_private_lan_scope(self):
+        for ip in ("10.2.3.4","172.16.1.2","192.168.0.2"):
+            self.assertTrue(private_lan(ipaddress.ip_address(ip)))
+        for ip in ("0.0.0.0","127.0.0.1","169.254.1.2","8.8.8.8","::1","100.64.1.2","192.0.2.3"):
+            self.assertFalse(private_lan(ipaddress.ip_address(ip)))
     def test_unknown_and_demo(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d:
             s=Store(Path(d)/"s.json")

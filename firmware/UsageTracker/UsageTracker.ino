@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <Wire.h>
+#include <atomic>
 #include "board_lcd.h"
 #include "pulse.h"
 
@@ -13,6 +14,8 @@ static SemaphoreHandle_t dataLock;
 static Preferences prefs;
 static String wifiName, wifiPass, hubUrl, readToken;
 static bool setupMode = false;
+static TaskHandle_t pollTask = nullptr;
+static std::atomic<bool> stopPoll{false}, pollStopped{false};
 static bool displayReady = false;
 static const char* IDS[] = {"claude1", "claude2", "gpt", "x", "gemini"};
 static_assert(sizeof(IDS)/sizeof(*IDS)==PetCount);
@@ -86,9 +89,10 @@ static bool acceptSnapshot(JsonDocument& j){
 }
 static void pollHub(void*){
   for(;;){
-    if(WiFi.status()==WL_CONNECTED&&!hubUrl.isEmpty()){
+    if(stopPoll.load()){pollStopped.store(true);vTaskSuspend(nullptr);}
+    if(WiFi.status()==WL_CONNECTED&&hubUrl.startsWith("http://")){
       HTTPClient http;http.setConnectTimeout(2000);http.setTimeout(3500);
-      http.begin(hubUrl+"/v1/usage");
+      if(!http.begin(hubUrl+"/v1/usage")){vTaskDelay(pdMS_TO_TICKS(5000));continue;}
       if(!readToken.isEmpty())http.addHeader("Authorization","Bearer "+readToken);
       if(http.GET()==200){
         JsonDocument j;String body=http.getString();
@@ -96,7 +100,7 @@ static void pollHub(void*){
       }
       http.end();
     }else if(!wifiName.isEmpty())WiFi.reconnect();
-    vTaskDelay(pdMS_TO_TICKS(WiFi.status()==WL_CONNECTED?30000:5000));
+    ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(WiFi.status()==WL_CONNECTED?30000:5000));
   }
 }
 static void statusReport(){
@@ -133,14 +137,32 @@ static void provision(){
       if(line=="STATUS")statusReport();
       else if(line=="SLEEP"){display.sleep();Serial.println("Display asleep");}
       else if(line=="WAKE"){display.wake(millis());Serial.println("Display awake");}
-      else if(line=="CLEAR"){prefs.clear();Serial.println("Configuration cleared; restarting");delay(200);ESP.restart();}
+      else if(line=="CLEAR"){
+        if(pollTask){
+          stopPoll.store(true);xTaskNotifyGive(pollTask);
+          uint32_t start=millis();
+          while(!pollStopped.load()&&millis()-start<10000)delay(20);
+          if(!pollStopped.load()){Serial.println("Collector busy; retry CLEAR");line="";continue;}
+        }
+        // Use flash storage for the erase, even though normal connections
+        // deliberately use RAM storage. No new credentials are written.
+        WiFi.persistent(true);
+        bool wifiErased=WiFi.mode(WIFI_STA)&&WiFi.disconnect(true,true);
+        WiFi.persistent(false);
+        bool settingsErased=prefs.clear();
+        if(!settingsErased||!wifiErased){
+          Serial.println("Configuration reset incomplete; retry CLEAR");line="";continue;
+        }
+        Serial.println("Configuration cleared; restarting");delay(200);ESP.restart();
+      }
       else {
         JsonDocument j;
         if(!deserializeJson(j,line)){
           if(setupMode&&acceptSnapshot(j)){Serial.println("Snapshot accepted");line="";continue;}
           if(j["ssid"].is<const char*>()&&j["hub"].is<const char*>()){
             String u=j["hub"].as<String>();
-            if(u.startsWith("http://")||u.startsWith("https://")){
+            // TLS is not yet supported. Never silently use an unverified HTTPS connection.
+            if(u.startsWith("http://")){
               while(u.endsWith("/"))u.remove(u.length()-1);
               prefs.putString("ssid",j["ssid"].as<String>());prefs.putString("pass",j["password"]|"");
               prefs.putString("hub",u);prefs.putString("token",j["read_token"]|"");
@@ -157,7 +179,7 @@ void setup(){
   Serial.setRxBufferSize(4096);
   Serial.begin(115200);prefs.begin("usagepulse",false);wifiName=prefs.getString("ssid","");wifiPass=prefs.getString("pass","");hubUrl=prefs.getString("hub","");readToken=prefs.getString("token","");setupMode=wifiName.isEmpty()||hubUrl.isEmpty();
   dataLock=xSemaphoreCreateMutex();if(!lcd_begin()){Serial.println("LCD initialization failed; check OPI PSRAM");return;}displayReady=true;
-  if(!setupMode){WiFi.mode(WIFI_STA);WiFi.begin(wifiName.c_str(),wifiPass.c_str());xTaskCreatePinnedToCore(pollHub,"usage-poll",8192,nullptr,1,nullptr,0);}
+  if(!setupMode){WiFi.persistent(false);WiFi.mode(WIFI_STA);WiFi.begin(wifiName.c_str(),wifiPass.c_str());xTaskCreatePinnedToCore(pollHub,"usage-poll",8192,nullptr,1,&pollTask,0);}
   else pulse::demoData(data,millis());
   uint8_t product[4]={};
   touchFound=readReg(0x8140,product,4);

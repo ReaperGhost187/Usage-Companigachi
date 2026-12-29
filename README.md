@@ -3,12 +3,12 @@
 An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
 
 <p align="center">
-  <img src="docs/overview.png" width="31%" alt="Five usage dials in demo mode">
-  <img src="docs/projects.png" width="31%" alt="A project scene with an animated pet">
-  <img src="docs/gemini.png" width="31%" alt="Moffy and two Gemini limits in demo mode">
+  <img src="docs/public-preview/overview.png" width="31%" alt="Five usage dials in demo mode">
+  <img src="docs/public-preview/detail.png" width="31%" alt="Single account view with reset countdown">
+  <img src="docs/public-preview/projects.png" width="31%" alt="Project scene with a preview companion">
 </p>
 
-**Private development build.** Screenshots use sample data from the firmware renderer. This repository has no public release or license for the original project yet.
+**Private release candidate.** See the [project showcase](https://dadcanmakeit.com/usage-tracker) and [release gates](docs/RELEASE-CHECKLIST.md). These screenshots come from the firmware renderer with simulated usage and original preview companions. The original reference-based character artwork remains under redistribution review; public downloads are not available yet.
 
 ## What you need
 
@@ -61,7 +61,9 @@ Tap **Usage Pulse** to see the companion. It follows the visible Claude account 
 
 ## Use the server meters
 
-This is the advanced setup. The scripts assume a private Linux host with Python 3.11+, systemd user services, SSH access, a mapped pair of Claude accounts and official clients installed under `~/.local/share/usage-pulse/bin`. Put the source at `~/usage-pulse`. The host’s LAN address and the display’s read key must match the provisioned Wi-Fi configuration. The hub uses plain HTTP with bearer authentication. Only use it on a trusted private network.
+This is the **experimental** advanced setup. The scripts assume a private Linux host with Python 3.11+, systemd user services, SSH access, a mapped pair of Claude accounts and official clients installed under `~/.local/share/usage-pulse/bin`. Put the source at `~/usage-pulse`. The host's LAN address and the display's read key must match the provisioned Wi-Fi configuration. The hub uses plain HTTP with bearer authentication. Only use it on a trusted private network.
+
+For a new Linux installation, `python3 hub/install_hub.py --bind YOUR_PRIVATE_LAN_IP --meters claude-codex grok gemini` installs the explicitly selected timer files without enabling them. Remove any meter options you do not want. Before enabling the Claude/Codex timer, enroll the two distinct Claude Code profiles interactively using `python3 hub/server_login.py --enroll-claude`. Existing account pins are never overwritten. The legacy PC handoff still requires all four readings, so do not use it for partial enrollment.
 
 The optional PC relay scripts use the OpenSSH alias `usage-pulse-hub`. Configure that alias in your private SSH config and verify the host key interactively before running them. Adapt the profile mapping and Windows task names to your installation. The legacy relay’s optional serial fallback needs pySerial and the private environment variables `USAGE_USB_PORT` and `USAGE_USB_SERIAL`. Leaving them unset disables fallback. The desktop companion uses its own device selector.
 
@@ -177,10 +179,10 @@ The display timing in this build is experimental. The LCD uses a 16 MHz pixel cl
 
 For the USB companion, leave Wi-Fi unconfigured and continue with the [desktop steps](docs/COMPANION.md#get-started). The remaining provisioning instructions apply to the Linux hub.
 
-The hub serves schema 1 at `/v1/usage` on a trusted private LAN. The installer `hub/install_hub.py` takes `--bind` with a private IPv4 address and defaults to port 8766. It creates `usage-pulse.service` and keeps the hub keys under `~/.config/usage-pulse/hub.env`. Keep the HTTP endpoint off the public internet.
+The experimental hub serves schema 1 at `/v1/usage` on a trusted private LAN. The installer `hub/install_hub.py` takes `--bind` with a private IPv4 address and defaults to port 8766. It creates `usage-pulse.service` and keeps the hub keys under `~/.config/usage-pulse/hub.env`. Keep the HTTP endpoint off the public internet. TLS is not implemented; HTTPS provisioning is rejected. Use USB for normal desktop operation.
 
 An unconfigured display shows demo data until a USB snapshot arrives. Provision over a local serial connection at 115200 baud with one newline-terminated JSON object containing `ssid`, `password`, `hub` (the base URL) and `read_token`. Keep credentials out of logs and use only the hub's read key on the device. After a restart, send `STATUS` to check Wi-Fi, touch, the feed, visible account count, Gemini readings and scene mode. The private device backups, Wi-Fi settings, live snapshots, login credentials and compiled binaries are excluded from the source package.
 
 ## Before sharing
 
-Review [third-party notices and the release checklist](notices/THIRD-PARTY.md). Keep the repository private until fresh installations, supported hardware and clients, licenses, artwork permissions and the full Git history have been checked. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.
+Review [third-party notices](notices/THIRD-PARTY.md) and the [release checklist](docs/RELEASE-CHECKLIST.md). Keep the repository private until fresh installations, supported hardware and clients, licenses, artwork permissions and the full Git history have been checked. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.

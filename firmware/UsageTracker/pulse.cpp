@@ -18,7 +18,11 @@ constexpr Color bg=rgb(9,12,23), ink=rgb(250,252,255), quiet=rgb(166,181,204),
   alert=rgb(255,59,77), line=rgb(34,43,58), dark=rgb(63,24,5);
 constexpr Color accent[]={rgb(255,157,63),rgb(255,186,99),rgb(90,216,255),rgb(182,157,255),rgb(119,196,255)};
 const char* const names[]={"CLAUDE 1","CLAUDE 2","GPT","X / GROK","GEMINI"};
-const char* const identity[]={"CLAWD","CLAWD","DOT   +   CODEX","GROK BOT   +   CURSOR","MOFFY  +  ANTIGRAVITY"};
+#ifdef USAGE_PULSE_PUBLIC_PREVIEW
+const char* const identity[]={"AMBER","GOLD","SKY","VIOLET","AURORA"};
+#else
+const char* const identity[]={"CLAWD","CLAWD","DOT   +   CODEX","GROK BOT","MOFFY  +  ANTIGRAVITY"};
+#endif
 // Positions are shared by paint and touch. Indices here are visible ranks.
 struct Place {int x,y,r;};
 constexpr Place layouts[5][5]={
@@ -241,6 +245,31 @@ static float grokLook(float t){
 static void actor(int id,float x,float y,float z,int opacity,float t,float tired,
                   float stress,float sinceOpen,bool missing){
   if(opacity<4)return;
+#ifdef USAGE_PULSE_PUBLIC_PREVIEW
+  // Independently drawn, brand-neutral preview: a little lantern companion.
+  // The existing textured pets remain private while asset rights are checked.
+  Color c=accent[id],shade=mix(c,bg,145);
+  float bob=3*sinf(2.4f*t+id)*z, cy=y-bob;
+  float w=120*z,h=124*z;
+  disc(x,cy+71*z,38*z,shade,opacity/2);
+  capsule(x,cy,w,h,24*z,shade,opacity);
+  capsule(x,cy-4*z,w-8*z,h-12*z,21*z,c,opacity);
+  capsule(x,cy-49*z,36*z,14*z,7*z,ink,opacity);
+  capsule(x,cy+6*z,w-24*z,h-42*z,17*z,bg,opacity);
+  float eyeH=(missing?10.f:stress>.5f?22.f:tired>.5f?6.f:15.f)*z;
+  for(int side=-1;side<=1;side+=2){
+    float ex=x+side*20*z+4*z*sinf(t*1.8f+id);
+    capsule(ex,cy-5*z,13*z,eyeH,6*z,ink,opacity);
+    disc(x+side*35*z,cy+18*z,4*z,c,opacity);
+  }
+  if(stress>.2f){
+    disc(x,cy+21*z,6*z,ink,opacity);
+    disc(x+69*z,cy-18*z+12*z*sinf(t*5),7*z,accent[2],opacity);
+  }else{
+    capsule(x,cy+24*z,21*z,5*z,2*z,ink,opacity);
+  }
+  return;
+#endif
   if(id==4){
     plush::draw(x,y,z,ir(t*1000),missing?0:tired,missing?0:stress,true,opacity);
     return;
@@ -807,7 +836,11 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
   if(card==PetCount){
     int v=ir(readings[worst].value(now)),op=alpha(ramp(focus,.18f,.9f));
     Mood m=old[worst]?unknown:mood(v);
+#ifdef USAGE_PULSE_PUBLIC_PREVIEW
+    const char* badge=identity[worst];
+#else
     const char* badge=worst<2?"CLAWD":worst==2?"DOT":worst==3?"GROK BOT":"MOFFY";
+#endif
     text(240,63,badge,accent[worst],op,FONT_MED,3);
     actor(worst,240,228,focus*(worst==4?1.12f:1.22f),op,t,m==sleepy,m==hot,1,m==unknown);
     text(240,398,m==unknown?"AWAITING DATA":m==hot?"RUNNING LOW":m==sleepy?"GETTING TIRED":"READY TO BUILD",m==hot?alert:ink,op);
