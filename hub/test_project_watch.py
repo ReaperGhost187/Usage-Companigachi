@@ -15,7 +15,7 @@ class WatchTests(unittest.TestCase):
         # Hosted runners and downloaded QA checkouts commonly sit below
         # "work" or "Downloads", which the observer intentionally excludes.
         # Keep fixture projects below a normal home path on POSIX.
-        tmp=tempfile.TemporaryDirectory(dir=Path.home() if os.name != "nt" else Path(__file__).parent)
+        tmp=tempfile.TemporaryDirectory(dir=Path.home() if os.name != "nt" or os.environ.get("CI") else Path(__file__).parent)
         self.addCleanup(tmp.cleanup)
         self.home=Path(tmp.name).resolve()
         (self.home / ".git").mkdir()  # Stop the fixture inheriting the enclosing repository.
