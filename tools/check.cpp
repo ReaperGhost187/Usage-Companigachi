@@ -382,6 +382,10 @@ int main(int argc, char** argv){
   s.demo=false;draw(off,s,181000);assert(off.readings[1].expression==unknown);
   Screen stale;s.received=100;s.a[0].week.reset=2;draw(stale,s,4100);
   assert(stale.readings[0].expression==unknown&&stale.readings[1].expression==hot);
+    Snapshot invalid=s;invalid.a[1].observed=0;Screen noTime;
+    draw(noTime,invalid,4100);assert(noTime.readings[1].expression==unknown);
+    invalid.a[1].observed=invalid.serverTime+10000;Screen future;
+    draw(future,invalid,4100);assert(future.readings[1].expression==unknown);
   Screen wrap;openFive(wrap,0,UINT32_MAX-155);draw(wrap,s,602);
   wrap.tap(240,240,603);draw(wrap,s,1122);assert(wrap.card==-1);
   Motion jump;jump.track(30,UINT32_MAX-500);jump.track(92,UINT32_MAX-300);

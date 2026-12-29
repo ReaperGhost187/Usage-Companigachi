@@ -170,7 +170,7 @@ def read_grok():
         check_idle()
         # The countdown rounds up to whole days. It cannot provide an exact reset.
         return {'weekly': {'used': used, 'reset_at': None}, 'session': None,
-                'observed_at': int(time.time()), 'source': 'grok-usage'}
+                'observed_at': int(time.time()), 'source': 'server-grok'}
     finally:
         invoke(wait_for(app, close_button, 4), 'press')
 

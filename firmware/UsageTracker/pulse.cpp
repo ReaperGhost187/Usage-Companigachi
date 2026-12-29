@@ -526,7 +526,7 @@ static int64_t nowOf(const Snapshot& s,uint32_t now){
 static bool stale(const Snapshot& s,const Account& a,uint32_t now){
   if(s.demo)return false;
   auto utc=nowOf(s,now);
-  return a.observed>0&&(utc-a.observed>1800||!s.synced||(now-s.received)>180000||
+    return a.observed<=0||a.observed>utc||(utc-a.observed>1800||!s.synced||(now-s.received)>180000||
     (a.week.reset>0&&utc>=a.week.reset)||(a.session.reset>0&&utc>=a.session.reset));
 }
 static void nextReset(const Window& w,int64_t now,char* out,size_t cap){

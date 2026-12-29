@@ -68,21 +68,21 @@ def _open_terminal(command, cwd, env):
         raise
 
 
-def launch_setup(slot: str, work: Path) -> str:
+def launch_setup_result(slot: str, work: Path) -> tuple[bool, str]:
     """Open one provider's official terminal only from the setup button."""
     if slot == "x":
         if sys.platform == "win32":
-            return feeds._HELP["x"]
-        return "Use the optional Linux hub for Grok Bot."
+            return False, feeds._HELP["x"]
+        return False, "Use the optional Linux hub for Grok Bot."
     if slot not in feeds._CLIENT:
-        return "Choose a supported account."
+        return False, "Choose a supported account."
     if sys.platform not in ("win32", "darwin"):
-        return "Use the desktop companion on Windows or macOS."
+        return False, "Use the desktop companion on Windows or macOS."
     client = feeds._CLIENT[slot]
     try:
         exe = find_cli(client)
         if exe is None:
-            return feeds._INSTALL[client]
+            return False, feeds._INSTALL[client]
         cwd = feeds._workspace(work, slot)
         env = _login_env(slot, client, exe)
         command = [str(exe)] if client == "claude" else [str(exe), "login"]
@@ -92,12 +92,16 @@ def launch_setup(slot: str, work: Path) -> str:
         else:
             _open_terminal(command, cwd, env)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-        return "Could not open setup. Check the CLI and work folder."
+        return False, "Could not open setup. Check the CLI and work folder."
     if client == "claude":
-        return f"Review Claude {slot[-1]} in the terminal. Try /usage, then /exit."
+        return True, f"Review Claude {slot[-1]} in the terminal. Try /usage, then /exit."
     if client == "codex":
-        return "Finish signing in with ChatGPT in the Codex window."
-    return "Finish signing in with Google in the Antigravity window."
+        return True, "Finish signing in with ChatGPT in the Codex window."
+    return True, "Finish signing in with Google in the Antigravity window."
+
+
+def launch_setup(slot: str, work: Path) -> str:
+    return launch_setup_result(slot, work)[1]
 
 
 def _startup_args():

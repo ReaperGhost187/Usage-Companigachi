@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   draft:
-    if: github.event.repository.private == true && github.ref == 'refs/heads/main'
+    if: github.event.repository.private == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release-hardening')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -46,7 +46,7 @@ jobs:
           - runner: windows-2025
             architecture: x64
             target: windows-x64
-          - runner: macos-15-intel
+          - runner: macos-15
             architecture: x64
             target: macos-x64
           - runner: macos-15
@@ -63,28 +63,68 @@ jobs:
         with:
           python-version: "3.13"
           architecture: ${{ matrix.architecture }}
-      - name: Install build dependencies
-        run: "python -m pip install --only-binary=:all: -r requirements-companion.txt"
-      - name: Test with simulated clients and USB devices
-        run: python -B -m unittest discover -s hub -p 'test_companion*.py'
-      - name: Build and check the packaged app
-        run: python -B tools/build_companion.py --smoke-test
-      - name: Attach the verified ZIP to the unpublished draft
+      - name: Test and build Windows and Apple silicon
+        if: matrix.target != 'macos-x64'
+        run: |
+          python -m pip install --only-binary=:all: -r requirements-companion.txt
+          python -B -m unittest discover -s hub
+          python -B tools/build_companion.py --smoke-test --release-audit --installer
+      - name: Test and build Intel Mac under Rosetta
+        if: matrix.target == 'macos-x64'
+        run: |
+          set -euo pipefail
+          arch -x86_64 "$(command -v python)" -c 'import platform;assert platform.machine()=="x86_64"'
+          arch -x86_64 "$(command -v python)" -m pip install --only-binary=:all: -r requirements-companion.txt
+          arch -x86_64 "$(command -v python)" -B -m unittest discover -s hub
+          arch -x86_64 "$(command -v python)" -B tools/build_companion.py --smoke-test --release-audit --installer
+          test "$(lipo -archs 'dist/Usage Pulse.app/Contents/MacOS/Usage Pulse')" = x86_64
+      - name: Verify install, upgrade, launch and uninstall in the disposable Windows runner
+        if: matrix.target == 'windows-x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path 'dist/Usage-Pulse-windows-x64-Setup.exe').Path
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Usage Pulse'
+          $prefs = Join-Path $env:LOCALAPPDATA 'UsagePulse\Companion'
+          if (Test-Path $app) { throw 'Unexpected preexisting installation' }
+          if (Test-Path $prefs) { throw 'Unexpected preexisting profile' }
+          function Run-Checked($file, $arguments) {
+            $p = Start-Process -FilePath $file -ArgumentList $arguments -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Process returned $($p.ExitCode)" }
+          }
+          Run-Checked $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          Run-Checked (Join-Path $app 'Usage Pulse.exe') '--smoke-test'
+          New-Item -ItemType Directory -Path $prefs -Force | Out-Null
+          'preserve' | Set-Content (Join-Path $prefs 'qa-sentinel.txt')
+          Run-Checked $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          Run-Checked (Join-Path $app 'Usage Pulse.exe') '--smoke-test'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          New-Item -Path $key -Force | Out-Null
+          $value = '"' + (Join-Path $app 'Usage Pulse.exe') + '" --background'
+          New-ItemProperty -Path $key -Name 'Usage Pulse Companion' -Value $value -PropertyType String -Force | Out-Null
+          Run-Checked (Join-Path $app 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          if (Test-Path (Join-Path $app 'Usage Pulse.exe')) { throw 'Uninstall left the app' }
+          if (Get-ItemProperty -Path $key -Name 'Usage Pulse Companion' -ErrorAction SilentlyContinue) { throw 'Uninstall left startup enabled' }
+          if ((Get-Content (Join-Path $prefs 'qa-sentinel.txt')) -ne 'preserve') { throw 'Uninstall damaged preferences' }
+      - name: Attach verified files to the unpublished draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT: ${{ needs.draft.outputs.id }}
-          FILE: Usage-Pulse-${{ matrix.target }}.zip
+          TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           [[ "$DRAFT" =~ ^[0-9]+$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" = private
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" --jq 'select(.draft == true) | .target_commitish')" = "$GITHUB_SHA"
-          digest=$(python -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "dist/$FILE")
-          uploaded=$(curl --fail --silent --show-error --max-time 150 \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
-            --data-binary "@dist/$FILE" \
-            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT/assets?name=$FILE" \
-            | python -c 'import sys,json; print(json.load(sys.stdin)["digest"])')
-          test "$uploaded" = "sha256:$digest"
-          echo "$FILE verified ($digest)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$TARGET" == windows-x64 ]]; then installer="Usage-Pulse-$TARGET-Setup.exe"; else installer="Usage-Pulse-$TARGET.dmg"; fi
+          for FILE in "Usage-Pulse-$TARGET.zip" "$installer" "Usage-Pulse-$TARGET-dependencies.json"; do
+            digest=$(python -c 'import hashlib,sys; print(hashlib.file_digest(open(sys.argv[1],"rb"),"sha256").hexdigest())' "dist/$FILE")
+            uploaded=$(curl --fail --silent --show-error --max-time 150 \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary "@dist/$FILE" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT/assets?name=$FILE" \
+              | python -c 'import sys,json; print(json.load(sys.stdin)["digest"])')
+            test "$uploaded" = "sha256:$digest"
+            echo "$FILE verified ($digest)" >> "$GITHUB_STEP_SUMMARY"
+          done

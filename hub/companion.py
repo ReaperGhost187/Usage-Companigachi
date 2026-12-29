@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from queue import Empty, SimpleQueue
 import sys
-from threading import Thread
+from threading import Event, Thread
 import time
 
 if __name__ == "__main__" and "--smoke-test" in sys.argv:
@@ -106,6 +106,7 @@ class Window(QWidget):
         self.model = Session(Choices() if offline else Choices.load(self.file))
         self.events = SimpleQueue()
         self.busy, self.usb_busy, self.exiting = "", False, False
+        self.cancel_send = Event()
         self.tray = None
         self.toggles, self.values, self.actions = {}, {}, {}
         container = QVBoxLayout(self)
@@ -237,6 +238,7 @@ class Window(QWidget):
 
     def _apply(self, choices):
         old = self.model.choices
+        self.cancel_send.set()
         self.model.change(choices)
         if old.serial != choices.serial:
             self.link.setText("Checking the display…" if choices.serial else "USB sharing is off.")
@@ -249,9 +251,10 @@ class Window(QWidget):
 
     def render(self):
         m = self.model
+        m.expire()
         for key, widget in self.values.items():
             txt = m.label(key)
-            if key == self.busy and key in m.choices.slots and not m.choices.paused:
+            if (key == self.busy or (self.busy == 'claude-pair' and key.startswith('claude'))) and key in m.choices.slots and not m.choices.paused:
                 txt = "Checking…"
             if txt == "Off":
                 txt = "Use the Linux hub for Grok Bot" if key == "x" and sys.platform == "darwin" else PETS[key][1]
@@ -278,12 +281,18 @@ class Window(QWidget):
                        (" Use a different login from Claude 1." if key == "claude2" else ""))
             if QMessageBox.question(self, "Open " + PETS[key][0] + " setup?", message) != QMessageBox.Yes:
                 return
-        self.note.setText(setup.launch_setup(key, self.file.parent / "rooms"))
-        if key != "x":
-            self.model.records.pop(key, None)
-            self.model.due[key] = time.monotonic() + 120
-            self.model.notes[key] = "Finish setup and select Check now."
-            self.model.next_send = 0
+        self.cancel_send.set()
+        self.model.generation += 1
+        affected = ('claude1', 'claude2') if key.startswith('claude') else (key,)
+        for slot in affected:
+            self.model.records.pop(slot, None)
+        launched, message = setup.launch_setup_result(key, self.file.parent / "rooms")
+        self.note.setText(message)
+        for slot in affected:
+            if slot in self.model.choices.slots:
+                self.model.due[slot] = time.monotonic() + 120
+                self.model.notes[slot] = "Finish setup and select Check now." if launched else message
+        self.model.next_send = 0
         self.render()
 
     def startup(self, enabled):
@@ -305,8 +314,9 @@ class Window(QWidget):
             self.reopen()
             self.note.setText("Resume syncing before checking your accounts.")
             return
-        self.model.due.clear()
-        self.model.next_send = 0
+        self.cancel_send.set()
+        self.model.generation += 1
+        self.model.invalidate()
         self.note.setText("Checking selected accounts quietly. Each provider can take a few seconds.")
 
     def toggle_pause(self):
@@ -325,7 +335,9 @@ class Window(QWidget):
             try:
                 result = fn(*args)
             except Exception:
-                result = "Display unavailable." if key.startswith(":") else ("Check the client and retry.", None)
+                result = ("Display unavailable." if key.startswith(":") else
+                          {slot: ("Check the client and retry.", None) for slot in ('claude1', 'claude2')}
+                          if key == 'claude-pair' else ("Check the client and retry.", None))
             queue.put((key, generation, result))
         Thread(target=run, daemon=True).start()
 
@@ -338,6 +350,11 @@ class Window(QWidget):
     def pump(self):
         now = time.monotonic()
         m = self.model
+        before = set(m.records)
+        m.expire()
+        if set(m.records) != before:
+            self.cancel_send.set()
+            self.render()
         while True:
             try:
                 key, generation, result = self.events.get_nowait()
@@ -352,7 +369,11 @@ class Window(QWidget):
                     self.link.setText(result)
             else:
                 self.busy = ""
-                m.result(key, generation, *result, now)
+                if key == 'claude-pair':
+                    for slot, outcome in result.items():
+                        m.result(slot, generation, *outcome, now)
+                else:
+                    m.result(key, generation, *result, now)
                 if not m.next_feed(now) and not m.choices.paused:
                     self.note.setText("On the display, use Settings → Accounts to hide unused pets.")
             self.render()
@@ -364,13 +385,23 @@ class Window(QWidget):
             return
         key = m.next_feed(now)
         if not self.busy and key:
-            self.busy = key
-            self.job(key, feeds.read_feed, key, self.file.parent / "rooms")
+            self.cancel_send.set()
+            if key.startswith('claude') and all(slot in m.choices.slots for slot in ('claude1','claude2')):
+                self.busy = 'claude-pair'
+                for slot in ('claude1', 'claude2'):
+                    m.records.pop(slot, None)
+                self.job('claude-pair', feeds.read_claude_pair, self.file.parent / 'rooms')
+            else:
+                self.busy = key
+                m.records.pop(key, None)
+                self.job(key, feeds.read_feed, key, self.file.parent / "rooms")
+            m.next_send = 0
             self.render()
         if not self.usb_busy and m.choices.serial and m.next_send <= now:
             m.next_send = now + 30
             self.usb_busy = True
-            self.job(":send", usb.send, m.choices.serial, m.snapshot())
+            self.cancel_send = Event()
+            self.job(":send", usb.send, m.choices.serial, m.snapshot(), self.cancel_send)
             self.render()
 
     def reopen(self):
@@ -398,6 +429,7 @@ class Window(QWidget):
 
     def quit(self):
         self.exiting = True
+        self.cancel_send.set()
         self.setEnabled(False)
         self.note.setText("Closing after the current client finishes…")
         if not self.busy and not self.usb_busy:

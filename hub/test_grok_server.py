@@ -75,7 +75,7 @@ class GrokReaderTests(unittest.TestCase):
         self.assertEqual(self.app.children, [self.home])
         self.send.assert_called_once_with({'x': {
             'weekly': {'used': 1, 'reset_at': None}, 'session': None,
-            'observed_at': 1712345678, 'source': 'grok-usage'}})
+            'observed_at': 1712345678, 'source': 'server-grok'}})
 
     def test_avoid_active_or_unavailable_desktop(self):
         for age in (0, 120):

@@ -38,7 +38,7 @@ class LinuxMeters(unittest.TestCase):
         self.codex = use(patch.object(m.codex_collector, 'read_limits', side_effect=self.read_codex))
         self.terminal = use(patch.object(m.linux_console, 'read_usage', return_value=('ok', {
             'weekly': {'used': 5, 'reset': ''}, 'session': {'used': 0, 'reset': ''}})))
-        self.accounts = {'x': normalize({'weekly': {'used': 1}, 'source': 'grok-usage'})}
+        self.accounts = {'x': normalize({'weekly': {'used': 1}, 'source': 'server-grok'})}
         self.hub = use(patch.object(m.ingest, 'exchange', side_effect=self.exchange))
         self.systemd = use(patch.object(m.subprocess, 'check_output', side_effect=self.units))
 
@@ -163,6 +163,16 @@ class LinuxMeters(unittest.TestCase):
         self.assertTrue(m.latest('claude1'))
         self.now.return_value += 600
         self.assertFalse(m.latest('claude1'))
+
+    def test_final_snapshot_must_match_every_server_publication(self):
+        self.assertTrue(m.refresh())
+        self.assertTrue(m.ready())
+        original=self.accounts['gpt']
+        self.accounts.pop('gpt')
+        self.assertFalse(m.ready())
+        self.accounts['gpt']=original
+        self.accounts['x']['source']='grok-usage'
+        self.assertFalse(m.ready())
 
 
 if __name__ == '__main__':

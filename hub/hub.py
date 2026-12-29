@@ -43,7 +43,7 @@ def normalize(value):
     if not isinstance(source, str) or not source or len(source) > 23:
         raise ValueError("source must contain 1..23 characters")
     observed = value.get("observed_at", int(time.time()))
-    if type(observed) is not int or observed < 0 or observed > time.time() + 300:
+    if type(observed) is not int or observed <= 0 or observed > time.time() + 300:
         raise ValueError("invalid observation timestamp")
     return {"weekly": window(value.get("weekly")), "session": window(value.get("session")),
             "observed_at": observed, "source": source}
@@ -65,7 +65,10 @@ class Store:
             loaded = json.loads(self.path.read_text(encoding="utf-8"))
             for k in REQUIRED_ACCOUNTS:
                 if k in loaded and loaded[k].get("observed_at") is not None:
-                    self.accounts[k] = normalize(loaded[k])
+                    try:
+                        self.accounts[k] = normalize(loaded[k])
+                    except ValueError:
+                        pass  # A damaged cached reading is unknown, not a fresh quota.
             gemini = loaded.get("gemini")
             if isinstance(gemini, dict) and gemini.get("observed_at") is not None:
                 try:

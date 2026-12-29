@@ -138,7 +138,9 @@ def _status(link):
     return "ok"
 
 
-def _exchange(serial_number, payload=None):
+def _exchange(serial_number, payload=None, cancelled=None):
+    if cancelled is not None and cancelled.is_set():
+        return "Sync cancelled."
     status, devices = _scan()
     if status != "ok":
         return status
@@ -155,6 +157,8 @@ def _exchange(serial_number, payload=None):
             status = _status(link)
             if status != "ok" or payload is None:
                 return status
+            if cancelled is not None and cancelled.is_set():
+                return "Sync cancelled."
             link.reset_input_buffer()
             if link.write(payload) != len(payload):
                 return _REJECTED
@@ -172,10 +176,10 @@ def probe(serial_number: str) -> str:
     return _exchange(serial_number)
 
 
-def send(serial_number: str, snapshot: dict) -> str:
+def send(serial_number: str, snapshot: dict, cancelled=None) -> str:
     """Recheck the device on every write and wait for a positive acknowledgement."""
     try:
         payload = _encode(snapshot)
     except (TypeError, KeyError, ValueError, OverflowError):
         return _BAD_DATA
-    return _exchange(serial_number, payload)
+    return _exchange(serial_number, payload, cancelled)

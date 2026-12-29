@@ -85,10 +85,10 @@ def login_status(slot):
 
 
 def _fresh(slot, record, now):
-    source = "grok-usage" if slot == "x" else SOURCE[slot]
+    source = "server-grok" if slot == "x" else SOURCE[slot]
     if record["source"] != source or type(record.get("observed_at")) is not int:
         return False
-    if not 0 <= now - record["observed_at"] < MAX_AGE[slot]:
+    if not 0 < record["observed_at"] <= now or not 0 <= now - record["observed_at"] < MAX_AGE[slot]:
         return False
     for key in ("weekly", "session"):
         w = record[key]
@@ -200,13 +200,23 @@ def _units_healthy():
 
 
 def ready():
-    if not all(latest(slot) for slot in SLOTS) or not _units_healthy():
+    try:
+        if not all(latest(slot) for slot in SLOTS) or not _units_healthy():
+            return False
+        records = _load()
+        if any(login_status(slot) != "ok" for slot in SLOTS):
+            return False
+        snap = ingest.exchange({})
+        if snap.get("demo") is not False or snap.get("schema") != 1:
+            return False
+        now = int(time.time())
+        for slot in SLOTS:
+            found = normalize(snap["accounts"][slot])
+            if not _fresh(slot, found, now) or found != records[slot]["record"]:
+                return False
+        return _fresh("x", normalize(snap["accounts"]["x"]), now)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
         return False
-    snap = ingest.exchange({})
-    if snap.get("demo") is not False or snap.get("schema") != 1:
-        return False
-    grok = snap["accounts"]["x"]
-    return bool(grok.get("observed_at")) and _fresh("x", normalize(grok), int(time.time()))
 
 
 def main():

@@ -35,6 +35,7 @@ static void saveTimers(uint32_t now){
   }else{lastFailure=now;Serial.println("Could not save display timers");}
 }
 static void frame(){
+  lastDraw=millis();
   uint16_t* target=lcd_backbuffer();
   if(!target)return;
   Snapshot snapshot;
@@ -43,7 +44,7 @@ static void frame(){
   xSemaphoreGive(dataLock);
   lastDraw=millis();
   display.draw(target,snapshot,lastDraw);
-  lcd_present();frames++;
+  if(lcd_present())frames++;
 }
 static bool readReg(uint16_t reg,uint8_t* buf,size_t n){Wire.beginTransmission(touchAddress);Wire.write(reg>>8);Wire.write(reg&255);if(Wire.endTransmission(false)!=0)return false;if(Wire.requestFrom((uint8_t)touchAddress,(uint8_t)n)!=n)return false;for(size_t i=0;i<n;i++)buf[i]=Wire.read();return true;}
 static bool readTouch(int&x,int&y,bool&down){uint8_t st;if(!readReg(0x814E,&st,1)||!(st&0x80))return false;down=(st&0x0F)>0;if(down){uint8_t p[8];if(!readReg(0x814F,p,8))down=false;else{x=p[1]|(p[2]<<8);y=p[3]|(p[4]<<8);}}Wire.beginTransmission(touchAddress);Wire.write(0x81);Wire.write(0x4E);Wire.write(0);Wire.endTransmission();return true;}
@@ -75,6 +76,9 @@ static bool acceptSnapshot(JsonDocument& j){
     if(!a.is<JsonObjectConst>())return false;
     n.a[i].week=parseWindow(a["weekly"]);n.a[i].session=parseWindow(a["session"]);
     n.a[i].observed=a["observed_at"].as<int64_t>();
+    if(!n.demo && (n.a[i].observed<=0 || n.a[i].observed>n.serverTime)){
+      n.a[i].week=Window{};n.a[i].session=Window{};n.a[i].observed=0;
+    }
     snprintf(n.a[i].source,sizeof(n.a[i].source),"%s",a["source"]|"");
   }
   xSemaphoreTake(dataLock,portMAX_DELAY);data=n;xSemaphoreGive(dataLock);
@@ -123,7 +127,9 @@ static void statusReport(){
 static void provision(){
   // A single JSON line over USB serial; never echo password/token. Reset to apply.
   static String line;
+  static bool discard=false;
   while(Serial.available()){char ch=Serial.read();if(ch=='\r')continue;if(ch=='\n'){
+      if(discard){discard=false;line="";Serial.println("Invalid oversized line");continue;}
       if(line=="STATUS")statusReport();
       else if(line=="SLEEP"){display.sleep();Serial.println("Display asleep");}
       else if(line=="WAKE"){display.wake(millis());Serial.println("Display awake");}
@@ -145,7 +151,7 @@ static void provision(){
         Serial.println("Invalid configuration");
       }
       line="";
-    }else if(line.length()<4096)line+=ch;else line="";}
+    }else if(!discard){if(line.length()<4096)line+=ch;else{line="";discard=true;}}}
 }
 void setup(){
   Serial.setRxBufferSize(4096);

@@ -10,12 +10,16 @@ check of the packaged program before archiving.
 """
 import argparse
 from importlib import metadata
+import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from types import CodeType
 from zipfile import ZipFile
 
 
@@ -111,17 +115,115 @@ def archive(bundle, exe, tag):
     return archive_path
 
 
+def check_extracted(archive_path, exe):
+    """Test the exact delivered archive in a fresh path, never a live profile."""
+    with tempfile.TemporaryDirectory(prefix='Usage Pulse download ', dir=BUILD) as folder:
+        destination = Path(folder).resolve()
+        if sys.platform == 'darwin':
+            subprocess.run(['/usr/bin/ditto', '-x', '-k', str(archive_path), str(destination)], check=True)
+        else:
+            with ZipFile(archive_path) as package:
+                package.extractall(destination)
+        extracted = destination / exe.relative_to(DIST)
+        if not extracted.is_file():
+            raise SystemExit('The extracted archive is missing its executable.')
+        subprocess.run([extracted, '--smoke-test'], cwd=destination, timeout=60, check=True,
+                       env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen'})
+
+def audit_embedded(exe):
+    """Fail closed on personal home paths hidden inside frozen Python code.
+
+    Report module names, never the matched private string itself. This is one
+    release check, not a comprehensive secret scanner.
+    """
+    from PyInstaller.archive.readers import CArchiveReader
+
+    homes = re.compile(r"(?i)(?:[a-z]:[\\/]users[\\/]|/(?:Users|home)/)([^/\\\s'\"]+)")
+    allowed = {"runner", "runneradmin"}
+
+    def private_path(value):
+        if isinstance(value, str):
+            return any(m.group(1).lower() not in allowed for m in homes.finditer(value))
+        if isinstance(value, CodeType):
+            return private_path(value.co_filename) or private_path(value.co_consts)
+        if isinstance(value, (tuple, list, set, frozenset)):
+            return any(map(private_path, value))
+        if isinstance(value, dict):
+            return private_path(tuple(value.items()))
+        return False
+
+    outer = CArchiveReader(str(exe))
+    archives = [name for name, entry in outer.toc.items() if entry[-1] == 'z']
+    if not archives:
+        raise SystemExit("No embedded Python archive found.")
+    failures = []
+    for name in archives:
+        pyz = outer.open_embedded_archive(name)
+        for module in pyz.toc:
+            if private_path(pyz.extract(module)):
+                failures.append(module)
+    if failures:
+        raise SystemExit("Embedded non-CI home paths detected in: " + ", ".join(sorted(set(failures))))
+    print("Embedded Python home-path audit passed.")
+
+
+def installer(bundle, exe, tag, smoke):
+    """Build the native installer without modifying a live local installation."""
+    if sys.platform == "win32":
+        candidates = [shutil.which("ISCC.exe"),
+                      Path(os.environ.get("ProgramFiles(x86)", "")) / "Inno Setup 6/ISCC.exe"]
+        compiler = next((str(p) for p in candidates if p and Path(p).is_file()), None)
+        if not compiler:
+            raise SystemExit("Inno Setup 6 compiler not found.")
+        subprocess.run([compiler, str(ROOT / "installer/UsagePulse.iss")], check=True)
+        output = DIST / f"Usage-Pulse-{tag}-Setup.exe"
+    else:
+        output = DIST / f"Usage-Pulse-{tag}.dmg"
+        with tempfile.TemporaryDirectory(prefix="Usage Pulse DMG ", dir=BUILD) as folder:
+            stage = Path(folder)
+            subprocess.run(["/usr/bin/ditto", bundle, stage / bundle.name], check=True)
+            (stage / "Applications").symlink_to("/Applications")
+            subprocess.run(["/usr/bin/hdiutil", "create", "-ov", "-volname", NAME,
+                            "-srcfolder", stage, "-format", "UDZO", output], check=True)
+        subprocess.run(["/usr/bin/hdiutil", "verify", output], check=True)
+        if smoke:
+            with tempfile.TemporaryDirectory(prefix="Usage Pulse mount ", dir=BUILD) as folder:
+                subprocess.run(["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse",
+                                "-mountpoint", folder, output], check=True)
+                try:
+                    mounted = Path(folder) / exe.relative_to(DIST)
+                    subprocess.run([mounted, "--smoke-test"], cwd=BUILD, timeout=60,
+                                   check=True, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+                finally:
+                    subprocess.run(["/usr/bin/hdiutil", "detach", folder], check=True)
+    if not output.is_file():
+        raise SystemExit("Installer missing.")
+    print("Installer:", output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--smoke-test", action="store_true", help="Check the frozen GUI offscreen")
+    parser.add_argument("--release-audit", action="store_true", help="Reject non-CI home paths in embedded code")
+    parser.add_argument("--installer", action="store_true", help="Build native unsigned QA installer")
     options = parser.parse_args()
     tag = target()
     BUILD.mkdir(parents=True, exist_ok=True)
     bundle, exe = freeze()
+    if options.release_audit:
+        audit_embedded(exe)
     if options.smoke_test:
         subprocess.run([exe, "--smoke-test"], cwd=BUILD, timeout=60, check=True,
                        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
     output = archive(bundle, exe, tag)
+    if options.smoke_test:
+        check_extracted(output, exe)
+    if options.installer:
+        installer(bundle, exe, tag, options.smoke_test)
+    inventory = {d.metadata["Name"]: d.version for d in metadata.distributions()}
+    (DIST / f"Usage-Pulse-{tag}-dependencies.json").write_text(json.dumps({
+        "python": platform.python_version(), "target": tag,
+        "build_dependencies": dict(sorted(inventory.items()))}, indent=2) + "\n", encoding="utf-8")
     print("Application:", bundle if sys.platform == "darwin" else exe)
     print("Archive:", output)
 

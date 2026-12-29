@@ -65,12 +65,29 @@ class Session:
         if self.choices.serial != choices.serial:
             self.link = ""
         self.choices = choices
-        for key in set(self.records) | set(self.notes) | set(self.due):
-            if key not in choices.slots:
-                self.records.pop(key, None)
-                self.notes.pop(key, None)
-                self.due.pop(key, None)
+        self.invalidate()
+
+    def invalidate(self):
+        """Never reuse a previous login's records after an explicit change."""
+        self.records.clear()
+        self.notes.clear()
+        self.due.clear()
         self.next_send = 0
+
+    def fresh(self, record, now):
+        return (0 < record['observed_at'] <= now
+                and now - record['observed_at'] <= 1800
+                and not any(record[w]['reset_at'] is not None and record[w]['reset_at'] <= now
+                            for w in ('session', 'weekly')))
+
+    def expire(self):
+        now = int(time.time())
+        for slot, record in list(self.records.items()):
+            if not self.fresh(record, now):
+                del self.records[slot]
+                self.notes[slot] = 'Stale — check again.'
+                self.due.pop(slot, None)
+                self.next_send = 0
 
     def next_feed(self, now):
         if self.choices.paused:
@@ -95,12 +112,14 @@ class Session:
         now = int(time.time())
         rows = {slot: hub.empty() for slot in hub.REQUIRED_ACCOUNTS}
         rows.update({k: v for k, v in self.records.items()
-                     if k in self.choices.slots and 0 < v["observed_at"] <= now})
+                     if not self.choices.paused and k in self.choices.slots and self.fresh(v, now)})
         return {"schema": 1, "demo": False, "now": now, "accounts": rows}
 
     def label(self, slot):
         if slot not in self.choices.slots:
             return "Off"
+        if self.choices.paused:
+            return "Paused"
         if slot in self.notes:
             return self.notes[slot]
         r = self.records.get(slot)

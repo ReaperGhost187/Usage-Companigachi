@@ -174,6 +174,16 @@ class ClientTests(unittest.TestCase):
         self.usage.return_value = "needs-review", None
         self.assertIn("review", self.read("claude1")[0])
 
+    def test_pair_never_publishes_changed_or_duplicate_identities(self):
+        one, two = 'one@example.invalid', 'two@example.invalid'
+        with patch.object(feeds, '_claude_identity', side_effect=[one, two, two, two]), patch.object(feeds, 'read_feed', return_value=('ok', GPT)):
+            self.assertTrue(all(record is None for _, record in feeds.read_claude_pair(self.work).values()))
+        with patch.object(feeds, '_claude_identity', side_effect=[one, two, one, two]), patch.object(feeds, 'read_feed', return_value=('ok', GPT)):
+            self.assertTrue(all(status == 'ok' for status, _ in feeds.read_claude_pair(self.work).values()))
+        with patch.object(feeds, '_claude_identity', side_effect=[one, one]), patch.object(feeds, 'read_feed') as read:
+            self.assertTrue(all(record is None for _, record in feeds.read_claude_pair(self.work).values()))
+            read.assert_not_called()
+
     def test_grok_reads_only_existing_usage_pane(self):
         self.run.return_value = response({"x": {"weekly": {"used": 7}}, "private": "private"})
         self.assertEqual(self.read("x")[1]["weekly"]["used"], 7)

@@ -135,3 +135,17 @@ class WatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             w.send(dict(event, project="private/path"))
         proc.assert_called_once()
+
+    def test_queued_events_recheck_alias_and_suppression(self):
+        state=self.tick({},-50,'gpt')
+        self.write(self.now-40)
+        self.tick(state,-30,'gpt')
+        self.assertEqual(set(state['pending']),{'gpt-work','gpt-ship'})
+        w.recheck_pending(state,{w.key(self.root):'Public alias'})
+        self.assertTrue(all(p['project']=='Public alias' for p in state['pending'].values()))
+        w.recheck_pending(state,{w.key(self.root):''})
+        self.assertFalse(state['pending'])
+        self.assertFalse(state['pending_ids'])
+        state['pending']['gpt-work']={'project':'Old queued name'}
+        w.recheck_pending(state,{})
+        self.assertFalse(state['pending'])

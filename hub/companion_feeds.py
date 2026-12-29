@@ -240,3 +240,31 @@ def read_feed(slot: str, work: Path) -> tuple[str, dict | None]:
     except Exception:
         # Subprocess errors and malformed CLI JSON can contain private data.
         return _HELP[client], None
+
+
+def read_claude_pair(work: Path):
+    """Read both selected profiles as one batch; never return either if identities shift."""
+    slots = ('claude1', 'claude2')
+    failure = {slot: ('Verify two distinct Claude logins.', None) for slot in slots}
+    try:
+        exe = find_cli('claude')
+        if exe is None:
+            return {slot: (_INSTALL['claude'], None) for slot in slots}
+        if sys.platform == 'darwin':
+            from companion_mac import _profile as profile
+        elif sys.platform == 'win32':
+            from claude_poll import profile
+        else:
+            return failure
+        cwd = _workspace(work, 'claude1')
+        def identities():
+            return tuple(_claude_identity(exe, cwd, _environment('claude', exe, profile(slot))) for slot in slots)
+        before = identities()
+        if not all(before) or before[0] == before[1]:
+            return failure
+        results = {slot: read_feed(slot, work) for slot in slots}
+        if identities() != before or any(status != 'ok' for status, _ in results.values()):
+            return failure
+        return results
+    except Exception:
+        return failure

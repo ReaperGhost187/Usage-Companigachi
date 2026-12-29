@@ -126,15 +126,17 @@ uint16_t* lcd_backbuffer() {
   // wait until the scanout has certainly moved off this buffer (2 vsyncs after it was replaced)
   uint32_t t0 = millis();
   while ((int32_t)(vsyncCount - freeAt[renderIdx]) < 0 && millis() - t0 < 60) vTaskDelay(1);
+  if ((int32_t)(vsyncCount - freeAt[renderIdx]) < 0) return nullptr;
   return fbs[renderIdx];
 }
 
-void lcd_present() {
+bool lcd_present() {
+  if (esp_lcd_panel_draw_bitmap(panel, 0, 0, 480, 480, fbs[renderIdx]) != ESP_OK) return false;
   freeAt[frontIdx] = vsyncCount + 2;
-  esp_lcd_panel_draw_bitmap(panel, 0, 0, 480, 480, fbs[renderIdx]);   // same pointer => buffer switch, no copy
   prevFront = frontIdx;
   frontIdx = renderIdx;
   renderIdx = 3 - frontIdx - prevFront;
+  return true;
 }
 
 void lcd_backlight(uint8_t pct) {

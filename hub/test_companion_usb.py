@@ -2,6 +2,7 @@
 import json
 from types import SimpleNamespace
 import unittest
+from threading import Event
 from unittest.mock import Mock, patch
 
 import companion_usb as usb
@@ -87,6 +88,15 @@ class UsbTests(unittest.TestCase):
         self.conn.read_until.side_effect = [b"WiFi: connected | Hub: configured\n"]
         self.assertIn("Wi-Fi", usb.send("TEST123", data()))
         self.assertEqual(self.writes, [b"STATUS\n", b"STATUS\n"])
+
+    def test_cancel_during_handshake_never_writes_snapshot(self):
+        cancelled = Event()
+        def report(link):
+            cancelled.set()
+            return 'ok'
+        with patch.object(usb, '_status', side_effect=report):
+            self.assertIn('cancelled', usb.send('TEST123', data(), cancelled))
+        self.assertEqual(self.writes, [])
 
     def test_incomplete_foreign_or_invalid_report(self):
         for index, line in enumerate((b"unknown\n", b"Display: frames=23\n", b"Feed: hub readings=4 age=2s\n",

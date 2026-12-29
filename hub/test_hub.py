@@ -26,6 +26,12 @@ class Tests(unittest.TestCase):
     def test_invalid(self):
         for v in [-1,101,False,"30"]:
             with self.assertRaises(ValueError): normalize({"weekly":{"used":v}})
+        with self.assertRaises(ValueError):
+            normalize({"weekly":{"used":33},"observed_at":0})
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d:
+            p=Path(d)/"s.json"
+            p.write_text(json.dumps({"gpt":{"weekly":{"used":33},"observed_at":0}}))
+            self.assertIsNone(Store(p).snapshot()["accounts"]["gpt"]["weekly"]["used"])
 
     def test_optional_antigravity_roundtrip(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as d:

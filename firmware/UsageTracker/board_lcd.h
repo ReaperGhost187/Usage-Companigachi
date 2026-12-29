@@ -4,6 +4,6 @@
 // + 16-bit RGB panel) with tear-free triple buffering in PSRAM.
 bool      lcd_begin();
 uint16_t* lcd_backbuffer();          // buffer you may draw into now
-void      lcd_present();             // show it (switches at the next frame start)
+bool      lcd_present();             // show it; false if switching failed
 void      lcd_backlight(uint8_t pct);
 void      exio_set(uint8_t pin, bool level);   // pin 1..8

@@ -65,6 +65,28 @@ class StateTests(unittest.TestCase):
         self.assertEqual(m.snapshot()["accounts"]["gpt"], hub.empty())
         self.assertFalse(m.records or m.notes or m.due)
 
+    def test_resume_does_not_republish_previous_account(self):
+        m = Session(Choices('fixture', ('gpt',)))
+        m.result('gpt', 0, 'ok', quota(value=85), 2)
+        m.change(Choices('fixture', ('gpt',), True))
+        m.change(Choices('fixture', ('gpt',), False))
+        self.assertEqual(m.snapshot()['accounts']['gpt'], hub.empty())
+        m.result('gpt', 0, 'ok', quota(value=85), 4)
+        self.assertEqual(m.snapshot()['accounts']['gpt'], hub.empty())
+
+    def test_expired_and_reset_records_not_sent(self):
+        m = Session(Choices('fixture', ('gpt',)))
+        r = quota()
+        r['observed_at'] -= 1801
+        m.result('gpt', 0, 'ok', r, 0)
+        self.assertEqual(m.snapshot()['accounts']['gpt'], hub.empty())
+        m.expire()
+        self.assertIn('Stale', m.label('gpt'))
+        r = quota()
+        r['weekly']['reset_at'] = int(time.time()) - 1
+        m.result('gpt', 0, 'ok', r, 0)
+        self.assertEqual(m.snapshot()['accounts']['gpt'], hub.empty())
+
     def test_all_selections_fit_the_device(self):
         src = ("claude-cli", "claude-cli", "codex-app-server", "grok-usage", "antigravity")
         for mask in range(32):
@@ -130,8 +152,37 @@ class AppTests(unittest.TestCase):
             w.events.put((":send", version, "ok"))
             w.pump()
             self.assertEqual(job.call_count, 3)
-            snapshot = job.call_args.args[-1]
+            snapshot = job.call_args.args[-2]
             self.assertEqual(json.loads(usb._encode(snapshot))["accounts"]["gpt"]["weekly"]["used"], 13)
             w.events.put((":send", version, "ok"))
             w.pump()
             self.assertIn("updated", w.link.text())
+
+    def test_missing_client_does_not_claim_setup_started(self):
+        import companion
+        w = companion.Window(offline=True)
+        self.addCleanup(w.deleteLater)
+        w.toggles['gpt'].click()
+        w.offline = False
+        with patch.object(companion.QMessageBox, 'question', return_value=companion.QMessageBox.Yes), \
+                patch.object(companion.setup, 'launch_setup_result', return_value=(False, 'Install the Codex CLI.')):
+            w.connect_account('gpt')
+        self.assertIn('Install the Codex CLI', w.values['gpt'].text())
+        self.assertNotIn('Finish setup', w.values['gpt'].text())
+
+    def test_both_claude_slots_refresh_as_one_batch(self):
+        import companion
+        w = companion.Window(offline=True)
+        self.addCleanup(w.deleteLater)
+        w.toggles['claude1'].click()
+        w.toggles['claude2'].click()
+        w.offline = False
+        with patch.object(w, 'job') as job:
+            w.pump()
+            self.assertEqual(w.busy, 'claude-pair')
+            self.assertEqual(job.call_args.args[:2], ('claude-pair', companion.feeds.read_claude_pair))
+            w.events.put(('claude-pair', w.model.generation, {
+                'claude1': ('Verify two distinct Claude logins.', None),
+                'claude2': ('Verify two distinct Claude logins.', None)}))
+            w.pump()
+            self.assertFalse(w.model.records)

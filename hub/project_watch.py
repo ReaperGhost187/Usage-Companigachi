@@ -196,17 +196,18 @@ def candidates(now):
     yield from work_mode(HOME,now)
 
 
-def record(state,slot,kind,name,stamp):
+def record(state,slot,kind,name,stamp,rid,default_name):
     channel = slot+("-ship" if kind=="shipped" else "-work")
     if stamp<=state["watermark"].get(channel,0):
         return
     state["watermark"][channel]=stamp
     state["pending"][channel]={"slot":slot,"kind":kind,"project":name,"at":stamp}
+    state["pending_ids"][channel]={"id":rid,"default":default_name}
 
 
 def poll(state, rows, aliases, now):
     """Advance the two event clocks independently. Never share a project by default."""
-    for field in ("watermark","pending","repos"):
+    for field in ("watermark","pending","repos","pending_ids"):
         state.setdefault(field,{})
     groups = {}
     for slot,path,stamp,source in rows:
@@ -233,6 +234,7 @@ def poll(state, rows, aliases, now):
     for root, group in groups.items():
         name = group["name"]
         rid = key(root)
+        default_name = display_name(root,{})
         repo = state["repos"].get(rid,{})
         previous = repo.get("owners",{})
         owners = dict(previous)
@@ -243,7 +245,7 @@ def poll(state, rows, aliases, now):
             if source=="work-mode" and (any(k!="gpt" and abs(t-stamp)<=WINDOW for k,t,_ in rows)
                     or any(k!="gpt" and abs(t-stamp)<=WINDOW for k,t in owners.items())):
                 continue
-            record(state,slot,"coding",name,stamp)
+            record(state,slot,"coding",name,stamp,rid,default_name)
             owners[slot]=max(owners.get(slot,0),stamp)
         if not owners or now-max(owners.values())>WINDOW+120:
             continue
@@ -255,11 +257,33 @@ def poll(state, rows, aliases, now):
             involved = {k for k,t in owners.items() if -90<=at-t<=WINDOW}
             involved |= {k for k,t in previous.items() if 0<=at-t<=WINDOW}
             if len(involved)==1:
-                record(state,involved.pop(),"shipped",name,at)
+                record(state,involved.pop(),"shipped",name,at,rid,default_name)
         active[rid]={"cursor":cursor,"owners":owners}
     state["repos"]=active
     state["last_poll"]=now
     return state
+
+
+def recheck_pending(state, aliases):
+    # Old queued events without provenance cannot safely be rechecked.
+    pending = state["pending"]
+    ids = state["pending_ids"]
+    for channel, payload in list(pending.items()):
+        meta = ids.get(channel)
+        try:
+            rid = meta["id"]
+            if not isinstance(rid,str) or not re.fullmatch(r"[0-9a-f]{32}",rid):
+                raise ValueError("invalid project id")
+            name = aliases.get(rid,meta.get("default"))
+            if not name:
+                raise ValueError("suppressed project")
+            payload["project"] = activity.alias(name)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            pending.pop(channel,None)
+            ids.pop(channel,None)
+    for channel in list(ids):
+        if channel not in pending:
+            del ids[channel]
 
 
 def send(event):
@@ -283,17 +307,24 @@ def tick(dry_run=False):
     aliases=load(DIR/"names.json",{})
     rows=list(candidates(now))
     state=poll(load(statefile,{}),rows,aliases,now)
+    recheck_pending(state,aliases)
     if dry_run:
         return {"sources":sorted(set(row[3] for row in rows)), "repos":len(state["repos"]),
                 "would_send":list(state["pending"])}
     save(statefile,state)
     for channel,payload in list(state["pending"].items()):
+        # Refresh the aliases immediately before each outbound event.
+        recheck_pending(state,load(DIR/"names.json",{}))
+        if channel not in state["pending"]:
+            save(statefile,state)
+            continue
         try:
             if not send(payload):
                 break
         except (OSError,ValueError,subprocess.SubprocessError):
             break
         del state["pending"][channel]
+        state["pending_ids"].pop(channel,None)
         save(statefile,state)
     info={"checked":now,"queued":len(state["pending"]),"seen":state["watermark"],
           "observed":len(state["repos"])}
