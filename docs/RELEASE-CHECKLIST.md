@@ -1,6 +1,6 @@
 # Desktop production binary release gate
 
-The owner authorized a public community-beta source preview. Do not publish the production installer drafts until the remaining distribution gates pass. The existing packages are portable development ZIPs, not signed installers.
+The owner restored private visibility and the original pet previews. Do not publish the repository or installer drafts until the owner authorizes release and the remaining distribution gates are reviewed. The existing packages are portable development ZIPs, not signed installers.
 
 ## Verified baseline
 
@@ -43,3 +43,5 @@ The local companion never needs a provider password entered into Usage Pulse its
 ## Community beta source publication
 
 The owner authorized public source visibility separately from production binary distribution. CI run [52464636205](https://github.com/ReaperGhost187/Usage-Pulse/actions/runs/52464636205) passed the three desktop targets. Installer drafts remain unpublished; artwork permissions and third-party distribution obligations are not certified.
+
+The owner subsequently restored private visibility and original pet artwork in the README. No production binaries were published.

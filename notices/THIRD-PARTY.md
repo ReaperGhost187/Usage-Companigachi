@@ -1,6 +1,6 @@
 # Third-party notices
 
-This is a community beta source preview. Each notice below applies to its own component. No license is granted here for third-party artwork, marks, or code; the original software license is in the repository root.
+This is a private community beta candidate. Each notice below applies to its own component. No license is granted here for third-party artwork, marks, or code; the original software license is in the repository root.
 
 ## Desktop companion
 

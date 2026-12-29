@@ -3,12 +3,12 @@
 An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
 
 <p align="center">
-  <img src="docs/public-preview/overview.png" width="31%" alt="Five usage dials in demo mode">
-  <img src="docs/public-preview/detail.png" width="31%" alt="Single account view with reset countdown">
-  <img src="docs/public-preview/projects.png" width="31%" alt="Project scene with a preview companion">
+  <img src="docs/overview.png" width="31%" alt="Five usage dials in demo mode">
+  <img src="docs/detail.png" width="31%" alt="Single account view with reset countdown">
+  <img src="docs/projects.png" width="31%" alt="Original pet project scene">
 </p>
 
-**Community beta — source preview.** See the [project showcase](https://dadcanmakeit.com/usage-tracker) and [release gates](docs/RELEASE-CHECKLIST.md). These screenshots come from the firmware renderer with simulated usage and original preview companions. The original pet designs remain in the development source; their redistribution rights are not established. Windows and macOS builds passed automated QA, but signed production installers are not published yet. The round Waveshare target is the primary hardware; other boards, live account setup and Wi-Fi are experimental. Report bugs through GitHub Issues.
+**Private community beta candidate.** See the [release gates](docs/RELEASE-CHECKLIST.md). The screenshots show the original pets with simulated usage. Their redistribution rights remain under review. Windows and macOS packages have passed automated build QA; production downloads remain unpublished.
 
 ## What you need
 
@@ -185,4 +185,4 @@ An unconfigured display shows demo data until a USB snapshot arrives. Provision 
 
 ## Before sharing
 
-Review [third-party notices](notices/THIRD-PARTY.md) and the [release checklist](docs/RELEASE-CHECKLIST.md). This public source preview is not a production binary release. Check fresh installations, additional hardware and clients, dependency licenses and artwork permissions before distributing builds. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.
+Review [third-party notices](notices/THIRD-PARTY.md) and the [release checklist](docs/RELEASE-CHECKLIST.md). This private development candidate is not a production binary release. Check fresh installations, additional hardware and clients, dependency licenses and artwork permissions before distributing builds. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.
