@@ -10,6 +10,10 @@ Formerly Usage Pulse. An animated, round desktop display that shows how much of 
 
 **Community beta candidate.** Existing service names and paths retain “Usage Pulse” for compatibility. See the [release gates](docs/RELEASE-CHECKLIST.md). The screenshots show the original pets with simulated usage. Their redistribution rights remain under review. Windows and macOS packages have passed automated build QA; production downloads remain unpublished.
 
+## Support the project
+
+Usage Companigachi is a free project. If you enjoy it, optional [☕ Buy me a coffee on Ko-fi](https://ko-fi.com/reaperghost187) support helps fund future development and new display versions.
+
 ## What you need
 
 The [parts list and board diagram](docs/PARTS.md) cover the round **Waveshare ESP32-S3-Touch-LCD-2.8C**, a USB-C data cable and a computer. The display, Wi-Fi, touch and programmer are built in. No soldering is needed.
