@@ -8,7 +8,7 @@ An animated, round desktop display that shows how much of your AI subscriptions 
   <img src="docs/public-preview/projects.png" width="31%" alt="Project scene with a preview companion">
 </p>
 
-**Private release candidate.** See the [project showcase](https://dadcanmakeit.com/usage-tracker) and [release gates](docs/RELEASE-CHECKLIST.md). These screenshots come from the firmware renderer with simulated usage and original preview companions. The original reference-based character artwork remains under redistribution review; public downloads are not available yet.
+**Community beta — source preview.** See the [project showcase](https://dadcanmakeit.com/usage-tracker) and [release gates](docs/RELEASE-CHECKLIST.md). These screenshots come from the firmware renderer with simulated usage and original preview companions. The original pet designs remain in the development source; their redistribution rights are not established. Windows and macOS builds passed automated QA, but signed production installers are not published yet. The round Waveshare target is the primary hardware; other boards, live account setup and Wi-Fi are experimental. Report bugs through GitHub Issues.
 
 ## What you need
 
@@ -185,4 +185,4 @@ An unconfigured display shows demo data until a USB snapshot arrives. Provision 
 
 ## Before sharing
 
-Review [third-party notices](notices/THIRD-PARTY.md) and the [release checklist](docs/RELEASE-CHECKLIST.md). Keep the repository private until fresh installations, supported hardware and clients, licenses, artwork permissions and the full Git history have been checked. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.
+Review [third-party notices](notices/THIRD-PARTY.md) and the [release checklist](docs/RELEASE-CHECKLIST.md). This public source preview is not a production binary release. Check fresh installations, additional hardware and clients, dependency licenses and artwork permissions before distributing builds. Build artifacts, device backups, Wi-Fi secrets and account data stay out of Git.

@@ -1,6 +1,6 @@
-# Desktop release gate — private QA
+# Desktop production binary release gate
 
-Do not publish the current draft or change repository visibility until the release gate passes. The existing packages are portable development ZIPs, not signed installers.
+The owner authorized a public community-beta source preview. Do not publish the production installer drafts until the remaining distribution gates pass. The existing packages are portable development ZIPs, not signed installers.
 
 ## Verified baseline
 
@@ -39,3 +39,7 @@ Do not publish the current draft or change repository visibility until the relea
 - **Release remains blocked**: Windows trusted publisher signing; macOS Developer ID signing/notarization (no valid Developer ID Application identity found on the test Mac); clean-account and physical hardware verification; complete distribution review including artwork, board code, Qt matching sources and source license. Do not publish unsigned binaries as a production release.
 
 The local companion never needs a provider password entered into Usage Pulse itself. The official provider clients own authentication. The desktop app reads only opted-in accounts, and startup remains opt-in.
+
+## Community beta source publication
+
+The owner authorized public source visibility separately from production binary distribution. CI run [52464636205](https://github.com/ReaperGhost187/Usage-Pulse/actions/runs/52464636205) passed the three desktop targets. Installer drafts remain unpublished; artwork permissions and third-party distribution obligations are not certified.

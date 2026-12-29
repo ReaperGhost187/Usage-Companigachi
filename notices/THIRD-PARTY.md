@@ -1,6 +1,6 @@
 # Third-party notices
 
-This is a private development build. Each notice below applies to its own component. The project owner has yet to choose a license for the original Usage Pulse code.
+This is a community beta source preview. Each notice below applies to its own component. No license is granted here for third-party artwork, marks, or code; the original software license is in the repository root.
 
 ## Desktop companion
 
