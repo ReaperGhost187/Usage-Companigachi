@@ -127,6 +127,9 @@ static void statusReport(){
   }
   Serial.printf("Scene: %s activity=%d work=0x%X shipped=0x%X\n",
     display.projects?"projects":"classic",visible,work,shipped);
+  Serial.printf("Theme: %s cache=%s saved=%d uptime=%lus\n",
+    display.glass&&pulse::glassReady()?"glass":"original",pulse::glassReady()?"ready":"unavailable",
+    display.options()==savedDisplay,(unsigned long)(millis()/1000));
 }
 static void provision(){
   // A single JSON line over USB serial; never echo password/token. Reset to apply.
@@ -187,9 +190,11 @@ void setup(){
     touchAddress=0x14;touchFound=readReg(0x8140,product,4);
     if(!touchFound)touchAddress=0x5D;
   }
+  pulse::initGlass();
+  if(!pulse::glassReady())Serial.println("Glass cache unavailable. Using Original.");
   display.begin(millis(),prefs.getUInt("timers",0xffffffffU));
   savedDisplay=display.options();
-  frame();setBrightness(75);Serial.println("Usage Pulse ready. Send STATUS or a JSON configuration line.");
+  frame();setBrightness(75);Serial.println("Usage Companigachi ready. Send STATUS or a JSON configuration line.");
 }
 
 void loop(){

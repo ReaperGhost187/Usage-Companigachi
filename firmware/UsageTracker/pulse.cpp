@@ -7,6 +7,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef ARDUINO_ARCH_ESP32
+#include <esp_heap_caps.h>
+#endif
 
 namespace pulse {
 using Color = uint16_t;
@@ -449,9 +452,10 @@ static uint8_t adjust(const uint8_t (&choices)[N],uint8_t value,int step){
 void Screen::begin(uint32_t now,uint32_t stored){
   hidden=(stored>>17)&31U;
   projects=!(stored&0x10000U);
+  glass=!(stored&OriginalTheme);
   cycleSeconds=adjust(dwellOptions,stored&255,0);
   sleepMinutes=adjust(idleOptions,(stored>>8)&255,0);
-  if(options()!=stored){cycleSeconds=sleepMinutes=10;projects=true;hidden=0;}
+  if(options()!=stored){cycleSeconds=sleepMinutes=10;projects=glass=true;hidden=0;}
   if(!count())hidden=0;
   wake(now);
 }
@@ -512,15 +516,16 @@ void Screen::tap(int x,int y,uint32_t now){
       }
       return;
     }
-    if(x>=123&&x<=357&&y>=22&&y<=83){accountsOpen=true;return;}
+    if(x>=123&&x<=357&&y>=22&&y<=71){accountsOpen=true;return;}
+    if(x>=94&&x<=386&&y>=74&&y<=123){glass=x<240;return;}
     if(y>=345&&y<=415){
       if(x>=88&&x<=232)sleep();
       else if(x>=248&&x<=392)wake(now);
       return;
     }
     int step=(x>=47&&x<=137)?-1:(x>=343&&x<=433)?1:0;
-    if(step&&y>=106&&y<=191)cycleSeconds=adjust(dwellOptions,cycleSeconds,step);
-    if(step&&y>=201&&y<=284)sleepMinutes=adjust(idleOptions,sleepMinutes,step);
+    if(step&&y>=132&&y<=207)cycleSeconds=adjust(dwellOptions,cycleSeconds,step);
+    if(step&&y>=211&&y<=284)sleepMinutes=adjust(idleOptions,sleepMinutes,step);
     if(y>=288&&y<=343&&x>=95&&x<=385)projects=x<240;
     return;
   }
@@ -655,9 +660,10 @@ static void projectMotion(const ProjectView& v,float t,Color c,int opacity){
     }
   }
 }
+#include "glass.h"
 static void paint(int i,const Snapshot& s,const Motion& motion,uint32_t now,float t,
                   const Place& pos,float focus,int fade,bool old,float sinceOpen=2,bool projects=false,
-                  int tourSeconds=0,uint8_t hidden=0,bool single=false){
+                  int tourSeconds=0,uint8_t hidden=0,bool single=false,bool glazed=false){
   const Account& a=s.a[i];
   bool weekly=a.week.used>=a.session.used;
   const Window &primary=weekly?a.week:a.session,&other=weekly?a.session:a.week;
@@ -671,42 +677,46 @@ static void paint(int i,const Snapshot& s,const Motion& motion,uint32_t now,floa
   float ratio=pos.r/82.f;
   float beat=.5f+.5f*sinf(t*7.6f);
   if(!missing&&used>85)hue=mix(hue,rgb(255,93,91),alpha(beat*.65f));
-  gauge(x,y,lerp(pos.r,217,focus),lerp(7.5f*ratio,13,focus),val*.01f,hue,fade,focus,beat);
+  if(glazed){
+    hue=liquid::color(i,used,old);
+    liquid::ring(x,y,lerp(pos.r-2,219,focus),lerp(7.5f,13,focus),val*.01f,hue,fade,focus,beat,t,i);
+    hue=mix(hue,ink,100);
+  }else gauge(x,y,lerp(pos.r,217,focus),lerp(7.5f*ratio,13,focus),val*.01f,hue,fade,focus,beat);
   int outline=ir(fade*(1-ramp(focus,0,.18f)));
   int info=alpha(ramp(focus,.82f,1));
   ProjectView project=projects?projectAt(s,i,now,sinceOpen,tourSeconds,hidden):ProjectView{};
   int caption=ir(info*project.opacity);
   if(outline>0){
-    text(ir(x),ir(y-53*ratio-100*focus),names[i],mix(accent[i],ink,108),outline);
-    amount(ir(x),ir(y+52*ratio+80*focus),used,outline,false);
-    text(ir(x),ir(y+53*ratio+23+26*focus),used<0?"NO DATA":old?"STALE":weekly?"WEEK":"5 HOUR",hue,outline,FONT_SMALL,1);
+    text(ir(x),ir(y-53*ratio-100*focus),names[i],glazed?mix(hue,ink,116):mix(accent[i],ink,108),outline);
+    amount(ir(x),ir(y+(glazed?45:52)*ratio+80*focus),used,outline,false);
+    text(ir(x),ir(y+53*ratio+(glazed?16:23)+26*focus),used<0?"NO DATA":old?"STALE":weekly?"WEEK":"5 HOUR",hue,outline,FONT_SMALL,1);
   }
   if(info>0){
-    if(project.title)landscape(fb,now,accent[i],info);
+    if(project.title)landscape(fb,now,accent[i],info,glazed?liquid::cache[1].p:nullptr);
     text(240,58,names[i],ink,info,FONT_MED,3);
     if(project.title)projectLabels(project,accent[i],caption);
-    else text(240,79,identity[i],accent[i],info,FONT_SMALL,2);
+    else text(240,79,identity[i],glazed?hue:accent[i],info,FONT_SMALL,2);
     char buf[64];
     int dy=ir(14*(1-ramp(focus,.59f,1)));
     if(used>=0){
-      amount(used==100?175:185,338+dy,used,info,true);
-      text(317,327+dy,old?"LAST KNOWN":weekly?"WEEK USED":"5H USED",hue,info);
+      amount(used==100?(glazed?187:175):185,338+dy,used,info,true);
+      text(used==100&&glazed?326:317,327+dy,old?"LAST KNOWN":weekly?"WEEK USED":"5H USED",hue,info);
       snprintf(buf,sizeof(buf),"%d%% LEFT",100-used);
       text(317,350+dy,buf,ink,info);
       nextReset(primary,nowOf(s,now),buf,sizeof buf);
-      text(240,388+dy,buf,quiet,info);
+      text(240,(glazed?397:388)+dy,buf,glazed?ink:quiet,info);
       if(other.used>=0){
         char reset[32];nextReset(other,nowOf(s,now),reset,sizeof reset);
         snprintf(buf,sizeof(buf),"%s  %d%% USED  /  %s",weekly?"5H":"WEEK",other.used,reset);
       }else snprintf(buf,sizeof(buf),"%s",i<2?(weekly?"5H DATA UNAVAILABLE":"WEEK DATA UNAVAILABLE"):i==4?"ANTIGRAVITY":"SHARED ALLOWANCE");
-      text(240,411+dy,buf,quiet,info,FONT_SMALL,0);
+      text(240,(glazed?417:411)+dy,buf,glazed?rgb(201,222,245):quiet,info,FONT_SMALL,0);
     }else text(240,354,"AWAITING DATA",quiet,info);
     if(!single)text(240,440,s.demo?"DEMO":old?"STALE DATA":"TAP TO RETURN",s.demo?accent[0]:quiet,info,FONT_SMALL,2);
   }
-  float size=lerp((i==4?.296f:i<2?.318f:.335f)*ratio,
-                  project.title?(i==4?.672f:i<2?.69f:.73f):(i==4?.831f:i<2?.86f:.889f),focus);
+  float size=lerp((i==4?.296f:i<2?.318f:.335f)*ratio*(glazed?.965f:1.f),
+                  project.title?(i==4?.672f:i<2?.69f:.73f):(i==4?.831f:i<2?.86f:.889f)*(glazed?.986f:1.f),focus);
   float bump=.025f*peak(focus,.64f,.91f,1.f);
-  actor(i,x,lerp(y-4,project.title?(i==4?177:180):196,focus),size+bump,fade,t,tired,stress,sinceOpen,missing);
+  actor(i,x,lerp(y-(glazed?7:4),project.title?(i==4?177:180):(glazed?192:196),focus),size+bump,fade,t,tired,stress,sinceOpen,missing);
   if(project.title&&caption>0)projectMotion(project,t,accent[i],caption);
 }
 static void sliders(int x,int y,Color c,int a){
@@ -717,11 +727,11 @@ static void sliders(int x,int y,Color c,int a){
 }
 static void timerRow(int y,int value,bool cycle){
   Color c=cycle?accent[2]:accent[3];
-  text(240,y-43,cycle?"CYCLE ACCOUNTS":"SLEEP AFTER",c,255,FONT_MED,2);
+  text(240,y-33,cycle?"CYCLE ACCOUNTS":"SLEEP AFTER",c,255,FONT_MED,2);
   for(int s=-1;s<=1;s+=2){
     int x=240+s*148;
-    disc(x,y,33,mix(line,c,70));
-    disc(x,y,31,mix(bg,c,32));
+    disc(x,y,30,mix(line,c,70));
+    disc(x,y,28,mix(bg,c,32));
     capsule(x,y,23,3.5f,1.75f,ink,255);
     if(s==1)capsule(x,y,3.5f,23,1.75f,ink,255);
   }
@@ -749,13 +759,17 @@ static void settingsPanel(const Screen& p){
     text(240,420,"DONE",bg,255,FONT_MED,2);
     return;
   }
-  capsule(240,55,216,47,23,line,255);
-  sliders(163,55,accent[2],255);
-  text(235,55,"ACCOUNTS",ink,255,FONT_MED,2);
+  capsule(240,48,216,42,21,line,255);
+  sliders(163,48,accent[2],255);
+  text(235,48,"ACCOUNTS",ink,255,FONT_MED,2);
   char count[]={char('0'+p.count()),'/', '5',0};
-  text(315,55,count,accent[2],255,FONT_SMALL,1);
-  timerRow(150,p.cycleSeconds,true);
-  timerRow(242,p.sleepMinutes,false);
+  text(315,48,count,accent[2],255,FONT_SMALL,1);
+  capsule(240,98,292,47,23,line,255);
+  capsule(p.glass?168:312,98,140,39,20,accent[2],255);
+  text(168,98,"LIQUID GLASS",p.glass?bg:ink,255,FONT_MED,0);
+  text(312,98,"ORIGINAL",p.glass?ink:bg);
+  timerRow(172,p.cycleSeconds,true);
+  timerRow(248,p.sleepMinutes,false);
   capsule(240,315,292,51,25,line,255);
   capsule(p.projects?168:312,315,140,43,22,accent[0],255);
   text(168,315,"PROJECTS",p.projects?bg:ink);
@@ -769,14 +783,21 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
   tick(now);
   fb=pixels;
   if(asleep){memset(fb,0,480*480*sizeof(Color));return;}
+#ifndef ARDUINO_ARCH_ESP32
+  if(glass)initGlass();
+#endif
+  const bool glazed=glass&&glassReady();
   // The black corners are outside the physical round mask.
-  for(int y=0;y<480;y++){
+  if(!glazed)for(int y=0;y<480;y++){
     int n=ir(sqrtf(240*240-(y-240)*(y-240)));
     Color* p=fb+480*y;
     memset(p,0,(240-n)*2);memset(p+240+n,0,(240-n)*2);
     for(int x=240-n;x<240+n;++x)p[x]=bg;
   }
-  if(settingsOpen){settingsPanel(*this);return;}
+  if(settingsOpen){
+    if(glazed)liquid::background(*this,nullptr,now,0);
+    settingsPanel(*this);return;
+  }
   uint32_t elapsed=now-changed;
   float u=card<0?0:closing?1-sat(elapsed/float(closeTime)):sat(elapsed/float(openTime));
   float focus=ease(u);
@@ -793,12 +814,13 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
     readings[i].emote(old[i]?unknown:mood(ir(readings[i].value(now))),now);
   }
   if(visible(0)&&visible(1)&&(old[0]||(!old[1]&&readings[1].target>readings[0].target)))worst=1;
+  if(glazed)liquid::background(*this,old,now,focus);
   if(rest){
     bool online=s.synced&&now-s.received<180000;
     if(n==1){
       int i=slot(0);
       if(card<0)paint(i,s,readings[i],now,t,layouts[0][0],1,255,old[i],
-                         (now-overviewSince)*.001f,projects,0,hidden,true);
+                         (now-overviewSince)*.001f,projects,0,hidden,true,glazed);
     }else{
       if(n==5){
         text(240,213,"USAGE",ink,rest,FONT_MED,3);
@@ -809,7 +831,7 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
       }
       for(int k=0;k<n;k++){
         int i=slot(k);
-        if(i!=card)paint(i,s,readings[i],now,t,layouts[n-1][k],0,rest,old[i]);
+        if(i!=card)paint(i,s,readings[i],now,t,layouts[n-1][k],0,rest,old[i],2,false,0,0,false,glazed);
       }
     }
     int sy=n==5?451:440;
@@ -817,19 +839,19 @@ void Screen::draw(Color* pixels,const Snapshot& s,uint32_t now){
     Color status=s.demo?accent[0]:!online?quiet:rgb(104,229,195);
     if(n==5){
       text(240,256,label,status,rest,FONT_SMALL,1);
-      capsule(240,sy,122,34,17,line,rest);
+      if(!glazed)capsule(240,sy,122,34,17,line,rest);
       sliders(198,sy,accent[2],rest);
       text(252,sy,"SETTINGS",ink,rest,FONT_MED,1);
     }else{
       text(177,sy,label,status,rest,FONT_SMALL,1);
-      capsule(270,sy,124,34,17,line,rest);
+      if(!glazed||n==1)capsule(270,sy,124,34,17,line,rest);
       sliders(228,sy,accent[2],rest);
       text(282,sy,"SETTINGS",ink,rest,FONT_MED,1);
     }
   }
   if(active>=0){
     paint(card,s,readings[card],now,t,layouts[n-1][active],focus,255,old[card],
-          (now-opened)*.001f,projects,automatic?cycleSeconds:0,hidden);
+          (now-opened)*.001f,projects,automatic?cycleSeconds:0,hidden,false,glazed);
     if(automatic)for(int k=0;k<n;k++)
       capsule(240+26*k-13*(n-1),458,20,3,1.5f,k==active?accent[card]:line,alpha(focus));
   }

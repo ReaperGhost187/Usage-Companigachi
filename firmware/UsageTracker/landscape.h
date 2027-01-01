@@ -19,16 +19,17 @@ struct View {
     int l=left[y-top],end=lo(x+w,481-l);
     for(int i=hi(x,l);i<end;i++)over(p[y*480+i],c,a);
   }
-  void feather(int opacity) const {
+  void feather(int opacity,const Color* backdrop) const {
     for(int y=top;y<=bottom;y++){
       int l=left[y-top],r=480-l;
       int a=ir(opacity*ramp(y,top,top+24)*(1-ramp(y,shore+10,bottom)));
       Color* row=p+y*480;
-      if(a<255)for(int x=l+31;x<=r-31;x++)row[x]=mix(bg,row[x],a);
+      const Color* base=backdrop?backdrop+y*480:nullptr;
+      if(a<255)for(int x=l+31;x<=r-31;x++)row[x]=mix(base?base[x]:bg,row[x],a);
       for(int i=0;i<31;i++){
         int k=(a*i*i*(93-2*i)) / (31*31*31);
-        row[l+i]=mix(bg,row[l+i],k);
-        row[r-i]=mix(bg,row[r-i],k);
+        row[l+i]=mix(base?base[l+i]:bg,row[l+i],k);
+        row[r-i]=mix(base?base[r-i]:bg,row[r-i],k);
       }
     }
   }
@@ -71,7 +72,7 @@ static void range(const View& v,const Point (&points)[N],Color light,Color shade
 }
 } // namespace cascades
 
-static void landscape(uint16_t* p,uint32_t ms,uint16_t tint,int opacity=255){
+static void landscape(uint16_t* p,uint32_t ms,uint16_t tint,int opacity=255,const Color* backdrop=nullptr){
   using namespace cascades;
   if(opacity<4)return;
   View v(p);
@@ -151,5 +152,5 @@ static void landscape(uint16_t* p,uint32_t ms,uint16_t tint,int opacity=255){
       cedar(v,x,240+i*4,37+i*6+int(noise(x)%23),bg);
     }
   }
-  v.feather(opacity);
+  v.feather(opacity,backdrop);
 }

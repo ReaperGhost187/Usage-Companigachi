@@ -118,6 +118,9 @@ int main(int argc, char** argv){
   }
   bool metadata=argc>1&&!strcmp(argv[1],"--index");
   int single=argc>1&&!metadata?atoi(argv[1]):-1;
+  if(argc>2&&!strcmp(argv[2],"original"))screen.begin(0,pulse::Screen::OriginalTheme);
+  if(argc>2&&!strcmp(argv[2],"project"))
+    data.activity[0]={data.serverTime-30,data.serverTime-720,"Aurora Clock","Signal Meter","coding",1};
   int last=-100;
   if(metadata)printf("[");
   for(int frame=0;frame<duration*FPS;frame++){

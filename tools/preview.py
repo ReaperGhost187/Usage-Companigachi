@@ -45,26 +45,25 @@ def main():
     sp.run([build("check", "check.cpp")], cwd=BUILD, check=True)
     preview = build("preview", "film.cpp")
     ffmpeg = tool("ffmpeg")
-    for label, frame in (("overview", 0), ("detail", 113), ("gemini", 1080), ("companion", 1418)):
-        raw = sp.check_output([preview, str(frame)])
+    for label, frame, mode in (("overview", 0, ""), ("original", 0, "original"),
+                               ("detail", 113, ""), ("projects", 135, "project"),
+                               ("gemini", 1080, ""), ("companion", 1418, ""),
+                               ("settings", 11, "settings")):
+        raw = sp.check_output([preview, str(frame), *([mode] if mode else [])])
         assert len(raw) == 480 * 480 * 2
         sp.run([ffmpeg, "-nostdin", "-y", "-v", "error", "-f", "rawvideo", "-video_size",
                 "480x480", "-pixel_format", "rgb565le", "-i", "pipe:0", "-frames:v", "1",
                 DOC/(label+".png")], check=True, input=raw)
-    raw = sp.check_output([preview, "11", "settings"])
-    sp.run([ffmpeg, "-nostdin", "-y", "-v", "error", "-f", "rawvideo", "-video_size",
-            "480x480", "-pixel_format", "rgb565le", "-i", "pipe:0", "-frames:v", "1",
-            DOC/"settings.png"], check=True, input=raw)
     if options.layouts:
         sp.run([sys.executable, TOOLS/"encode.py", options.layouts, "--fps", "10", "--frames", "260",
                 "--", preview, "--layouts"], check=True)
     if options.movie:
         out = options.movie.resolve()
         out.mkdir(parents=True, exist_ok=True)
-        film, cues = out/"Usage-Pulse.mp4", BUILD/"cues.json"
+        film, cues = out/"Usage-Companigachi.mp4", BUILD/"cues.json"
         cues.write_bytes(sp.check_output([preview, "--index"]))
         sp.run([sys.executable, TOOLS/"encode.py", film, "--frames", "1500", "--", preview], check=True)
-        sp.run(["node", TOOLS/"player.cjs", film, out/"Usage-Pulse.html", cues], check=True)
+        sp.run(["node", TOOLS/"player.cjs", film, film.with_suffix(".html"), cues], check=True)
     if options.five:
         sp.run([sys.executable, TOOLS/"encode.py", options.five, "--fps", "10", "--frames", "200",
                 "--", preview, "--five"], check=True)

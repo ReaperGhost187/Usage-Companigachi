@@ -18,6 +18,9 @@ struct Snapshot {
 };
 
 namespace pulse {
+// Allocate both optional plates once, before the first frame.
+void initGlass();
+bool glassReady();
 enum Mood { unknown = -1, happy, sleepy, hot };
 inline Mood mood(int used) {
   return used < 0 ? unknown : used > 85 ? hot : used > 60 ? sleepy : happy;
@@ -38,7 +41,7 @@ struct Screen {
   uint32_t changed = 0, opened = 0;
   Motion readings[PetCount];
   bool settingsOpen=false, asleep=false, automatic=false;
-  bool projects=true, accountsOpen=false;
+  bool projects=true, accountsOpen=false, glass=true;
   uint8_t hidden=0;
   bool visible(int i) const {return i>=0 && i<PetCount && !(hidden & (1u<<i));}
   int count() const;
@@ -46,8 +49,13 @@ struct Screen {
   uint8_t cycleSeconds=10, sleepMinutes=10, nextCard=0;
   uint32_t lastTouch=0, overviewSince=0;
   void begin(uint32_t now,uint32_t stored=0xffffffffU);
-  // Existing timer records select Projects. A single bit opts into Classic.
-  uint32_t options() const {return (uint32_t(hidden)<<17)|(projects?0U:0x10000U)|(uint32_t(sleepMinutes)<<8)|cycleSeconds;}
+  // Bit 16 is the scene, 17..21 are hidden accounts and 22 is the theme.
+  // Older records have no theme bit and open in Liquid Glass.
+  static constexpr uint32_t OriginalTheme = 1U<<22;
+  uint32_t options() const {
+    return (glass?0U:OriginalTheme)|(uint32_t(hidden)<<17)|(projects?0U:0x10000U)|
+           (uint32_t(sleepMinutes)<<8)|cycleSeconds;
+  }
   void tick(uint32_t now);
   uint8_t brightness(uint32_t now) const;
   void sleep();

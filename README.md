@@ -1,12 +1,14 @@
 # Usage Companigachi
 
-Formerly Usage Pulse. An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
+An animated, round desktop display that shows how much of your AI subscriptions you’ve used and when the limits reset. Two Clawds, Dot, Grok Bot and Moffy each follow their own account. Tap a pet for details, or leave the display to cycle through them.
 
 <p align="center">
-  <img src="docs/overview.png" width="31%" alt="Five usage dials in demo mode">
+  <img src="docs/overview.png" width="31%" alt="Usage Companigachi with five Liquid Glass dials in demo mode">
   <img src="docs/detail.png" width="31%" alt="Single account view with reset countdown">
-  <img src="docs/projects.png" width="31%" alt="Original pet project scene">
+  <img src="docs/projects.png" width="31%" alt="Clawd working on a sample project in the mountains">
 </p>
+
+**Liquid Glass** is the new default on the round display. [Switch to Original](#choose-a-theme) anytime in Settings.
 
 **Community beta candidate.** Existing service names and paths retain “Usage Pulse” for compatibility. See the [release gates](docs/RELEASE-CHECKLIST.md). The screenshots show the original pets with simulated usage. Their redistribution rights remain under review. Windows and macOS packages have passed automated build QA; production downloads remain unpublished.
 
@@ -39,6 +41,17 @@ The companion can also check account connections without a board. On Windows it 
 The overview rearranges the visible pets without leaving empty spaces. With one enabled, the detail card stays open and **Settings** remains at the bottom. Tap **Settings → Accounts** to bring the other pets back. Hiding a pet removes it from the overview, tour and companion selection. The hub keeps collecting its readings and project history.
 
 All five start visible. Firmware upgrades from the four-account version keep the existing timer and scene preferences. The display stores visibility in the same settings record and saves changes when you exit or pause in Settings for about 1.2 seconds.
+
+### Choose a theme
+
+Tap **Settings** on the overview, choose **Liquid Glass** or **Original**, then tap **Done**. If a pet is open, tap once to return to the overview first. With one pet visible, use **Settings** on its card.
+
+<p align="center">
+  <img src="docs/settings.png" width="31%" alt="Settings with Liquid Glass and Original above the cycle timer">
+  <img src="docs/original.png" width="31%" alt="The same five accounts in the Original theme">
+</p>
+
+The display remembers your choice after sleep and restart. Switching themes leaves account visibility, timers and **Projects** or **Classic** unchanged. The first upgrade starts in Liquid Glass. If the glass artwork cannot fit in available PSRAM, the display falls back to Original.
 
 ### Other controls
 
@@ -141,14 +154,14 @@ For verified deployments, device flashes or releases, call the helper from the s
 
 ```powershell
 $publish = Join-Path $env:LOCALAPPDATA 'UsagePulse\Publish-UsagePulseProject.ps1'
-& $publish 'Usage Pulse' -Slot gemini -Kind coding
+& $publish 'Usage Companigachi' -Slot gemini -Kind coding
 # Run only after a successful deployment
-& $publish 'Usage Pulse ESP32' -Slot gemini -Kind shipped
+& $publish 'Usage Companigachi ESP32' -Slot gemini -Kind shipped
 # Clear this account's activity until new events arrive
 & $publish -Slot gemini -Clear
 ```
 
-Events can be `working`, `coding`, `research` or `shipped`. The server equivalent is `python3 ~/usage-pulse/hub/activity.py gemini shipped "Usage Pulse ESP32"`. Optional Unix timestamps preserve the age of queued events. Older shared records stay private on the server.
+Events can be `working`, `coding`, `research` or `shipped`. The server equivalent is `python3 ~/usage-pulse/hub/activity.py gemini shipped "Usage Companigachi ESP32"`. Optional Unix timestamps preserve the age of queued events. Older shared records stay private on the server.
 
 Check `project-events\status.json` for the last PC poll and queue count. To pause publishing, disable **Usage Pulse - project activity** in Task Scheduler and run `systemctl --user stop usage-pulse-projects.timer` on the server. Re-enable the task and use `systemctl --user start usage-pulse-projects.timer` to resume. These controls leave quota checks running. The installer `hub/Install-ProjectWatch.ps1` expects the configured collector and account mapping. The server checks Grok Bot every ten seconds through `usage-pulse-projects.timer`.
 
@@ -165,7 +178,9 @@ python tools/encode.py previews/Projects.mp4 --fps 10 --frames 280 -- build/prev
 
 The first command runs the native tests, refreshes the stills in `docs` and renders two 10 fps clips. **Layouts.mp4** shows the Accounts switches and the five layouts in 26 seconds. **Gemini.mp4** shows Moffy, project captions and mood changes in 20 seconds. The native tests cover all 31 nonempty account selections, touch targets, saved preferences, the tour, sleep, wake, timer rollover and quota thresholds. Run `python -B -m unittest discover` from `hub` to check the collectors.
 
-The second command produces a silent, 50-second tour at 30 fps and a standalone HTML player. The encoder verifies all 1,500 frames. Open the HTML in a browser with H.264 support to jump among the five accounts and their moods. The Settings view in the player is a still. Use the layouts clip to see the switches in action. Neither preview connects to the hub. The playback rates describe the recordings and can differ from the physical display.
+The second command creates `Usage-Companigachi.mp4` and `Usage-Companigachi.html` in `previews`. The silent, 50-second tour runs at 30 fps. The encoder verifies all 1,500 frames. Open the HTML in a browser with H.264 support to jump among the five accounts and their moods. The Settings view in the player is a still. Use the layouts clip to see the account switches in action. Neither preview connects to the hub. The playback rates describe the recordings and can differ from the physical display.
+
+The firmware includes the generated glass artwork in `firmware/UsageTracker/glass_art.h`. To change it, compile `tools/bake_glass.cpp` as a standalone C++17 program and run it with that header path as its only argument. It generates the backgrounds for all five layouts without access to the hub or real accounts.
 
 Add `--bake` to regenerate both the texture atlas and Moffy's coat. To regenerate only the coat, use `node tools/moffy/bake.cjs`. The generated headers are included.
 

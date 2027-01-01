@@ -72,15 +72,30 @@ static void checkSettings(const Snapshot& s){
   Screen p;
   for(unsigned seconds:{0,5,10,15,20,30})for(unsigned minutes:{0,1,2,5,10,15,30,60}){
     Screen saved;saved.begin(0,settings(seconds,minutes));
-    assert(!saved.hidden&&saved.projects&&saved.options()==settings(seconds,minutes));
+    assert(saved.glass&&!saved.hidden&&saved.projects&&saved.options()==settings(seconds,minutes));
     // Pre-toggle settings have only timer fields and the Classic bit.
     saved.begin(0,settings(seconds,minutes)|0x10000U);
-    assert(!saved.hidden&&!saved.projects&&saved.options()==(settings(seconds,minutes)|0x10000U));
+    assert(saved.glass&&!saved.hidden&&!saved.projects&&saved.options()==(settings(seconds,minutes)|0x10000U));
   }
-  for(uint32_t invalid:{0xffffffffU,settings(11,10),settings(10,61)}){
+  for(uint32_t invalid:{0xffffffffU,settings(11,10),settings(10,61),settings(5,1)|0xC00000U}){
     Screen saved;saved.begin(0,invalid);
-    assert(!saved.hidden&&saved.options()==settings(10,10));
+    assert(saved.glass&&!saved.hidden&&saved.options()==settings(10,10));
   }
+  for(unsigned mask=0;mask<all;mask++)for(unsigned scene:{0U,0x10000U}){
+    const uint32_t legacy=settings(15,30,mask)|scene;
+    Screen upgraded;upgraded.begin(0,legacy);
+    assert(upgraded.glass&&upgraded.options()==legacy);
+    upgraded.tap(240,444,100);upgraded.tap(312,98,200);upgraded.tap(312,98,300);
+    assert(upgraded.settingsOpen&&!upgraded.accountsOpen&&!upgraded.glass);
+    assert(upgraded.options()==(legacy|(1U<<22)));
+    upgraded.tap(320,380,400);assert(!upgraded.settingsOpen);
+    upgraded.sleep();upgraded.wake(500);assert(!upgraded.glass);
+    Screen restored;restored.begin(0,upgraded.options());
+    assert(!restored.glass&&restored.options()==upgraded.options());
+    restored.tap(240,444,100);restored.tap(168,98,200);
+    assert(restored.glass&&restored.options()==legacy);
+  }
+  puts("Both themes persisted independently across 31 account masks, two scenes and sleep/wake.");
   Screen empty;empty.begin(0,settings(10,10,all));
   assert(empty.hidden!=all); // Even corrupt settings must leave a way to recover.
   p.begin(0);p.tap(240,444,500);assert(p.settingsOpen);
@@ -343,7 +358,28 @@ static void checkGrokEyes(){
   }
   puts("Grok lenses are vertical at rest and tilt in opposite directions for side glances.");
 }
+static void checkThemeRendering(){
+  Snapshot demo,waiting;demoData(demo,0);
+  static uint16_t glass[480*480];
+  for(unsigned mask=0;mask<all;mask++){
+    Screen p;p.begin(0,settings(0,0,mask));
+    draw(p,demo,1000);assert(glassReady());
+    std::copy(pixels,pixels+480*480,glass);
+    p.tap(240,451,1001);p.tap(312,98,1002);p.tap(320,380,1003);
+    assert(!p.glass&&!p.settingsOpen);
+    Screen original;original.begin(0,p.options());
+    draw(original,demo,1000);
+    assert(!std::equal(pixels,pixels+480*480,glass));
+    // Change the cached tints to offline, then restore the same demo frame.
+    Screen offline;offline.begin(0,settings(0,0,mask));draw(offline,waiting,1000);
+    original.tap(240,451,1001);original.tap(168,98,1002);original.tap(320,380,1003);
+    Screen restored;restored.begin(0,original.options());draw(restored,demo,1000);
+    assert(std::equal(pixels,pixels+480*480,glass));
+  }
+  puts("Original and Liquid Glass renders differ and recover after offline frames for all 31 layouts.");
+}
 int main(int argc, char** argv){
+  checkThemeRendering();
   checkProjects();
   checkGrokEyes();
   assert(mood(-1)==unknown&&mood(0)==happy&&mood(60)==happy);
